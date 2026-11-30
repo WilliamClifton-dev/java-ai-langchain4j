@@ -1,8 +1,8 @@
 import { ApiError, invalidResponse, isRecord } from '../api/contract';
+import { parsePlanSummary } from '../planning/model';
 import { shiftDate } from '../nutrition/model';
 import { trackingDates } from '../tracking/dates';
 
-const goals = { LOSS: '减重', MAINTENANCE: '维持体重', GAIN: '增重' };
 const recommendations = {
   INSUFFICIENT_DATA: '记录不足，暂不建议调整',
   HOLD: '维持当前热量目标',
@@ -16,7 +16,6 @@ const reasons: Readonly<Record<string, string>> = {
   TREND_ABOVE_PLAN_RANGE: '体重变化率高于方案目标区间。',
   TREND_WITHIN_PLAN_RANGE: '体重变化率在方案目标区间内。',
 };
-const planGuidance = 'Targets are planning estimates, not medical prescriptions or guaranteed outcomes.';
 const reviewLimitation = 'This deterministic review is a planning aid, not medical advice or a diagnosis. Proposed changes are not applied automatically.';
 
 export function reviewDates(timeZone: string, now?: Date) {
@@ -33,18 +32,7 @@ export function isReviewId(value: unknown): value is string {
 
 export function parseActivePlan(data: unknown) {
   if (!isRecord(data) || data.status !== 'ACTIVE') throw invalidResponse();
-  const guidance = readText(data.guidance);
-  return {
-    goalLabel: readLabel(goals, data.goal),
-    energyMinKcalPerDay: readInteger(data.energyMinKcalPerDay),
-    energyMaxKcalPerDay: readInteger(data.energyMaxKcalPerDay),
-    weeklyWeightChangeMinPercent: readNumber(data.weeklyWeightChangeMinPercent),
-    weeklyWeightChangeMaxPercent: readNumber(data.weeklyWeightChangeMaxPercent),
-    bmi: readNumber(data.bmi),
-    bmrKcalPerDay: readInteger(data.bmrKcalPerDay),
-    tdeeKcalPerDay: readInteger(data.tdeeKcalPerDay),
-    guidance: guidance === planGuidance ? '这些目标是规划估算值，非医疗处方，不保证实际结果。' : guidance,
-  };
+  return parsePlanSummary(data);
 }
 
 export function parseWeeklyReview(data: unknown) {
@@ -125,7 +113,7 @@ export function reviewError(error: unknown) {
         return '复盘窗口结束日期无效，请重新选择。';
       case 'WEEKLY_REVIEW_NOT_FOUND': return '找不到这份复盘。你可以选择日期重新生成。';
       case 'INVALID_WEEKLY_REVIEW_ID': return '复盘链接无效。你可以选择日期重新生成。';
-      case 'WEEKLY_REVIEW_PREREQUISITE_NOT_MET': return '生成复盘需要完整的个人档案和生效方案。请完善档案，并在网页端启用方案后重试。';
+      case 'WEEKLY_REVIEW_PREREQUISITE_NOT_MET': return '生成复盘需要完整的个人档案和生效方案。请完善档案，并在启用方案后重试。';
       case 'PROFILE_NOT_FOUND': case 'PROFILE_REQUIRED': return '请先在首页完善个人档案，再生成复盘。';
       case 'NETWORK_ERROR': return '网络异常，请检查连接后重试。';
       case 'API_NOT_CONFIGURED': return '小程序服务连接尚未配置。';

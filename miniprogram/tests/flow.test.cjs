@@ -140,7 +140,7 @@ test('Developer Tools project config declares the native pages and runtime asset
   const app = json(path.join(appRoot, 'app.json'));
   assert.equal(project.compileType, 'miniprogram');
   assert.ok(project.setting.useCompilerPlugins.includes('typescript'));
-  assert.deepEqual(app.pages, [login, bind, home, profile, meal, training, daily, review]);
+  assert.deepEqual(app.pages, [login, bind, home, profile, meal, training, daily, review, 'pages/plan/index']);
   for (const route of app.pages) {
     json(path.join(appRoot, `${route}.json`));
     for (const extension of ['ts', 'wxml']) assert.ok(fs.existsSync(path.join(appRoot, `${route}.${extension}`)));

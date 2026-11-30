@@ -1,0 +1,29 @@
+<view class="shell" wx:if="{{ready}}">
+  <text class="title">体重管理方案</text>
+  <text class="summary">创建草稿、校验、确认并启用。启用前，草稿不会用来生成每周复盘。</text>
+  <view class="panel" wx:if="{{!version}}">
+    <text class="section-title">选择目标</text>
+    <button wx:for="{{goals}}" wx:key="value" class="action {{item.value === goal ? 'primary' : 'secondary'}}"
+      data-goal="{{item.value}}" bindtap="chooseGoal" disabled="{{pending || retryDraft}}">{{item.label}}{{item.value === goal ? '（已选）' : ''}}</button>
+    <text wx:if="{{retryDraft}}" class="hint">上次草稿结果尚未确认，重试会使用同一次提交。</text>
+    <text class="hint">创建前需有个人档案、有效的健康筛查和 HBTI 测评结果。</text>
+  </view>
+  <view class="panel" wx:else>
+    <text class="section-title">{{version.goalLabel}} · {{version.statusLabel}}</text>
+    <text class="hint">每日热量目标 {{version.energyMinKcalPerDay}} 至 {{version.energyMaxKcalPerDay}} kcal</text>
+    <text class="hint">每周体重变化目标 {{version.weeklyWeightChangeMinPercent}}% 至 {{version.weeklyWeightChangeMaxPercent}}%</text>
+    <view class="macro-grid">
+      <view><text>BMI</text><text class="figure">{{version.bmi}}</text></view>
+      <view><text>基础代谢估算</text><text class="figure">{{version.bmrKcalPerDay}} kcal/天</text></view>
+      <view><text>每日总消耗估算</text><text class="figure">{{version.tdeeKcalPerDay}} kcal/天</text></view>
+    </view>
+    <text class="hint" wx:if="{{version.guidance !== limitation}}">{{version.guidance}}</text>
+  </view>
+  <text class="notice">{{limitation}}</text>
+  <text wx:if="{{error}}" class="error" aria-role="alert">{{error}}</text>
+  <button wx:if="{{offerProfile}}" class="action secondary" disabled="{{pending || openingHome}}" bindtap="openProfile">返回首页完善档案或筛查</button>
+  <button wx:if="{{version && version.status === 'ACTIVE'}}" class="action primary" disabled="{{openingHome}}" bindtap="returnHome">返回首页</button>
+  <button wx:elif="{{needsRestart}}" class="action secondary" bindtap="restart">重新创建草稿</button>
+  <button wx:else class="action primary" loading="{{pending}}" disabled="{{pending || openingHome}}" bindtap="advance">{{version ? version.action : retryDraft ? '重试创建草稿' : '创建草稿'}}</button>
+  <button class="action secondary" bindtap="logout">退出登录</button>
+</view>

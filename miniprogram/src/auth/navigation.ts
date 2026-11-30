@@ -10,9 +10,10 @@ export const routes = {
   training: 'pages/training/index',
   daily: 'pages/daily/index',
   review: 'pages/review/index',
+  plan: 'pages/plan/index',
 } as const;
 
-const protectedPages = new Set<string>([routes.meal, routes.training, routes.daily, routes.review]);
+const protectedPages = new Set<string>([routes.meal, routes.training, routes.daily, routes.review, routes.plan]);
 let navigating = false;
 
 export function signedInRoute(state: SessionState) {

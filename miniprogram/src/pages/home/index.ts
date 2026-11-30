@@ -169,6 +169,12 @@ Page({
     wx.navigateTo({ url: `/${routes.profile}`,
       fail: () => wx.showToast({ title: '无法打开个人档案，请重试', icon: 'none' }) });
   },
+  openPlan() {
+    const history = histories.get(this);
+    if (!history || !owns(this, history) || !this.data.ready || this.data.planState !== 'empty') return;
+    wx.navigateTo({ url: `/${routes.plan}`,
+      fail: () => wx.showToast({ title: '无法打开方案页，请重试', icon: 'none' }) });
+  },
   openReview() {
     if (!this.data.ready || !trackingOwner()) return;
     wx.navigateTo({ url: `/${routes.review}`,

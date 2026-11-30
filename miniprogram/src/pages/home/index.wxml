@@ -6,7 +6,10 @@
   <view class="panel">
     <text class="section-title">当前生效方案</text>
     <text wx:if="{{planState === 'loading'}}" class="hint">正在读取当前方案…</text>
-    <text wx:elif="{{planState === 'empty'}}" class="hint">暂无生效方案。你可以在网页端启用体重管理方案，再返回查看。</text>
+    <block wx:elif="{{planState === 'empty'}}">
+      <text class="hint">暂无生效方案。</text>
+      <button class="action primary" bindtap="openPlan">创建并启用方案</button>
+    </block>
     <block wx:elif="{{planState === 'error'}}">
       <text class="error" aria-role="alert">{{planError}}</text>
       <button class="action secondary" bindtap="loadPlan">重新读取方案</button>

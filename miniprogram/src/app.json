@@ -1,5 +1,5 @@
 {
-  "pages": ["pages/login/index", "pages/bind/index", "pages/home/index", "pages/profile/index", "pages/meal/index", "pages/training/index", "pages/daily/index", "pages/review/index"],
+  "pages": ["pages/login/index", "pages/bind/index", "pages/home/index", "pages/profile/index", "pages/meal/index", "pages/training/index", "pages/daily/index", "pages/review/index", "pages/plan/index"],
   "window": {
     "navigationBarTitleText": "HBTI Coach",
     "navigationBarBackgroundColor": "#f3f6f1",

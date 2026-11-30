@@ -1,5 +1,5 @@
 import { ApiError } from '../../api/contract';
-import { syncAuthRoute } from '../../auth/navigation';
+import { routes, syncAuthRoute } from '../../auth/navigation';
 import { session } from '../../auth/runtime';
 import { nutrition } from '../../nutrition/runtime';
 import { invalidReviewDate, isReviewId, reviewDates, reviewError, WeeklyReview } from '../../review/model';
@@ -17,7 +17,7 @@ const owns = (page: object, scope: ReviewPageSession) => pageSessions.get(page) 
 
 const initialData = () => ({
   ready: false, timeZone: '', today: '', firstDate: '', windowEnd: '', datesLoading: false, datesError: '',
-  pending: '' as '' | 'generate' | 'detail', review: null as WeeklyReview | null, detailId: '', error: '', notice: '',
+  pending: '' as '' | 'generate' | 'detail', review: null as WeeklyReview | null, detailId: '', error: '', notice: '', offerPlan: false,
 });
 
 Page({
@@ -81,7 +81,7 @@ Page({
       this.setData({ error: invalidReviewDate });
       return;
     }
-    this.setData({ windowEnd, review: null, detailId: '', notice: '', error: '' });
+    this.setData({ windowEnd, review: null, detailId: '', notice: '', error: '', offerPlan: false });
   },
   async generate() {
     const scope = pageSessions.get(this);
@@ -94,24 +94,31 @@ Page({
       return;
     }
     if (!dateInRange(windowEnd, dates.firstDate, dates.today)) {
-      this.setData({ ...dates, windowEnd: dates.today, review: null, detailId: '', notice: '', error: invalidReviewDate });
+      this.setData({ ...dates, windowEnd: dates.today, review: null, detailId: '', notice: '', error: invalidReviewDate, offerPlan: false });
       return;
     }
-    this.setData({ ...dates, pending: 'generate', review: null, detailId: '', notice: '', error: '' });
+    this.setData({ ...dates, pending: 'generate', review: null, detailId: '', notice: '', error: '', offerPlan: false });
     try {
       const { review, replayed } = await reviews.generate(windowEnd);
       if (owns(this, scope)) this.setData({ review, detailId: review.id, notice: replayed ? '已读取已有复盘。' : '已生成复盘。' });
     } catch (error) {
-      if (owns(this, scope)) this.setData({ error: reviewError(error) });
+      if (owns(this, scope)) this.setData({ error: reviewError(error),
+        offerPlan: error instanceof ApiError && error.status === 409 && error.code === 'WEEKLY_REVIEW_PREREQUISITE_NOT_MET' });
     } finally {
       if (owns(this, scope)) this.setData({ pending: '' });
     }
+  },
+  openPlan() {
+    const scope = pageSessions.get(this);
+    if (!scope || !owns(this, scope) || !this.data.offerPlan || this.data.pending) return;
+    wx.navigateTo({ url: `/${routes.plan}`,
+      fail: () => wx.showToast({ title: '无法打开方案页，请重试', icon: 'none' }) });
   },
   async showDetail() {
     const scope = pageSessions.get(this);
     const { detailId, pending } = this.data;
     if (!scope || !owns(this, scope) || pending || !detailId) return;
-    this.setData({ pending: 'detail', review: null, notice: '', error: '' });
+    this.setData({ pending: 'detail', review: null, notice: '', error: '', offerPlan: false });
     try {
       const review = await reviews.detail(detailId);
       if (owns(this, scope)) this.setData({ review });

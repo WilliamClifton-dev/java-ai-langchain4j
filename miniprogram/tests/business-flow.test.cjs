@@ -3,7 +3,7 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const { test } = require('node:test');
 
 const auth = '/api/v1/auth/wechat';
-const [login, bind, profile, home, meal, training, daily, review] = ['login', 'bind', 'profile', 'home', 'meal', 'training', 'daily', 'review'].map(page => `pages/${page}/index`);
+const [login, bind, profile, home, meal, training, daily, review, plan] = ['login', 'bind', 'profile', 'home', 'meal', 'training', 'daily', 'review', 'plan'].map(page => `pages/${page}/index`);
 const USER = 'test-user';
 const ID = '11111111-0000-4000-8000-000000000001';
 const FOOD_G = '11111111-0000-4000-8000-000000000002';
@@ -80,13 +80,18 @@ function mount(handle) {
     showToast() {},
     navigateTo({ url, events }) { show(url, false, events); },
     reLaunch({ url, success }) { show(url, true); success?.(); },
-    navigateBack({ fail } = {}) { if (stack.length < 2) { fail?.(); return; } const removed = stack.pop(); removed.onHide?.(); removed.onUnload?.(); stack.at(-1)?.onShow?.(); },
+    navigateBack({ delta = 1, fail } = {}) {
+      if (stack.length <= delta) { fail?.(); return; }
+      stack.at(-1)?.onHide?.();
+      for (let i = 0; i < delta; i++) stack.pop().onUnload?.();
+      stack.at(-1)?.onShow?.();
+    },
   };
   const config = require('../.test-build/config.js');
   config.API_TRANSPORT = 'origin';
   config.API_ORIGIN = 'https://hbti.test';
   require('../.test-build/app.js');
-  for (const route of [login, bind, profile, home, meal, training, daily, review]) {
+  for (const route of [login, bind, profile, home, meal, training, daily, review, plan]) {
     global.Page = value => definitions.set(route, value);
     require(`../.test-build/${route}.js`);
   }
@@ -1112,4 +1117,232 @@ test('profile and screening never restore another account’s data from a late r
   assert.equal(original.data.screening, null);
   assert.equal(next.data.screening, null);
   env.check(['test-only-access', accessB]);
+});
+
+const planId = '88888888-0000-4000-8000-000000000001';
+const versionId = '88888888-0000-4000-8000-000000000002';
+const draftPath = '/api/v1/plans/drafts';
+const versionPath = `/api/v1/plans/${planId}/versions/${versionId}`;
+const planModel = (status, goal = 'GAIN') => ({ id: versionId, planId, versionNo: 1, status, goal,
+  bmi: 21.7, bmrKcalPerDay: 1307, tdeeKcalPerDay: 1943, energyMinKcalPerDay: 2031, energyMaxKcalPerDay: 2186,
+  weeklyWeightChangeMinPercent: 0.12, weeklyWeightChangeMaxPercent: 0.37,
+  guidance: 'Targets are planning estimates, not medical prescriptions or guaranteed outcomes.' });
+function planFixture(request) {
+  const { path } = request;
+  if (path === `${auth}/login`) return res(200, tokens(false));
+  if (path === `${auth}/logout`) return res(204);
+  if (path === '/api/v1/profile') return res(200, { timeZone: 'UTC' });
+  if (path.endsWith('/meals')) return res(200, none(path.split('/').at(-2)));
+}
+
+test('home opens the plan editor, then separate server transitions activate a plan and refresh home and weekly review', async () => {
+  let active = false;
+  const env = mount(request => {
+    const { path } = request;
+    if (path === draftPath) return res(201, planModel('DRAFT'));
+    if (path === `${versionPath}/validation`) return res(200, planModel('VALIDATED'));
+    if (path === `${versionPath}/confirmation`) return res(200, planModel('CONFIRMED'));
+    if (path === `${versionPath}/activation`) { active = true; return res(200, planModel('ACTIVE')); }
+    if (path === activePlanPath && active) return res(200, planModel('ACTIVE'));
+    if (path === reviewPath) return res(201, { review: weeklyResult(request.body.windowEnd), replayed: false });
+    return planFixture(request);
+  });
+  await env.page().login(); await tick();
+  const homePage = env.page();
+  assert.equal(homePage.data.planState, 'empty');
+  const savedDate = homePage.data.firstDate;
+  homePage.changeDate(event(savedDate)); await tick();
+  assert.equal(homePage.data.date, savedDate);
+  homePage.openPlan();
+  const page = env.page();
+  assert.equal(page.route, plan);
+  page.chooseGoal(event('', { goal: 'GAIN' }));
+  await page.advance();
+  assert.equal(page.data.version.status, 'DRAFT');
+  assert.equal(page.data.version.energyMinKcalPerDay, 2031);
+  assert.equal(page.data.version.weeklyWeightChangeMaxPercent, 0.37);
+  assert.match(page.data.version.guidance, /非医疗处方.*不保证实际结果/);
+  await page.advance(); assert.equal(page.data.version.status, 'VALIDATED');
+  await page.advance(); assert.equal(page.data.version.status, 'CONFIRMED');
+  await page.advance(); await tick();
+  assert.equal(env.page().route, home);
+  assert.equal(env.page().data.planState, 'ready');
+  assert.equal(env.page().data.plan.goalLabel, '增重');
+  assert.equal(env.page(), homePage);
+  assert.equal(env.page().data.date, savedDate);
+  assert.equal(env.page().data.day.localDate, savedDate);
+  env.page().openReview(); await tick();
+  await env.page().generate();
+  assert.equal(env.page().data.review.id, ID);
+  const writes = env.requests.filter(r => r.method === 'POST' && r.path.startsWith('/api/v1/plans/'));
+  assert.deepEqual(writes.map(r => [r.path, r.body]), [[draftPath, { goal: 'GAIN' }],
+    [`${versionPath}/validation`, undefined], [`${versionPath}/confirmation`, undefined], [`${versionPath}/activation`, undefined]]);
+  assert.match(writes[0].headers['Idempotency-Key'], /^mp-plan-draft-/);
+  assert.equal(writes[1].headers['Idempotency-Key'], undefined);
+  assert.equal(writes[2].headers['Idempotency-Key'], undefined);
+  assert.match(writes[3].headers['Idempotency-Key'], /^mp-plan-activation-/);
+  env.check();
+});
+
+test('plan retries reuse draft and activation keys, join duplicate taps and reconcile guarded writes by GET', async () => {
+  let release, drafts = 0, activations = 0, reads = 0, validations = 0, confirmations = 0;
+  let status;
+  const env = mount(request => {
+    const { path } = request;
+    if (path === draftPath) {
+      if (++drafts === 1) return new Promise(resolve => { release = () => resolve({ offline: true }); });
+      return res(201, planModel('DRAFT', 'LOSS'));
+    }
+    if (path === `${versionPath}/validation`) {
+      validations++; status = 'VALIDATED'; return { offline: true };
+    }
+    if (path === `${versionPath}/confirmation`) {
+      confirmations++; status = 'CONFIRMED'; return reject(409, 'INVALID_PLAN_TRANSITION');
+    }
+    if (path === versionPath) { reads++; return res(200, planModel(status, 'LOSS')); }
+    if (path === `${versionPath}/activation`) {
+      if (++activations === 1) return { offline: true };
+      return res(200, planModel('ACTIVE', 'LOSS'));
+    }
+    if (path === activePlanPath && activations === 2) return res(200, planModel('ACTIVE', 'LOSS'));
+    return planFixture(request);
+  });
+  await env.page().login(); await tick(); env.page().openPlan();
+  const page = env.page();
+  const inflight = page.advance(); await tick(); await page.advance();
+  assert.equal(drafts, 1); release(); await inflight;
+  page.chooseGoal(event('', { goal: 'GAIN' })); assert.equal(page.data.goal, 'LOSS');
+  await page.advance(); assert.equal(page.data.version.status, 'DRAFT');
+  await page.advance();
+  if (page.data.version.status === 'DRAFT') await page.advance();
+  assert.equal(page.data.version.status, 'VALIDATED');
+  await page.advance();
+  if (page.data.version.status === 'VALIDATED') await page.advance();
+  assert.equal(page.data.version.status, 'CONFIRMED');
+  await page.advance(); await page.advance(); await tick();
+  assert.equal(env.page().data.planState, 'ready');
+  assert.deepEqual([drafts, activations, reads, validations, confirmations], [2, 2, 2, 1, 1]);
+  for (const path of [draftPath, `${versionPath}/activation`]) {
+    const attempts = env.requests.filter(r => r.path === path);
+    assert.ok(attempts[0].headers['Idempotency-Key']);
+    assert.deepEqual(attempts[0], attempts[1]);
+  }
+  env.check();
+});
+
+test('weekly review offers the plan editor after the server reports a prerequisite; plan errors explain missing profile, screening and HBTI', async () => {
+  const reasons = ['PROFILE_REQUIRED', 'SCREENING_REQUIRED', 'ASSESSMENT_REQUIRED', 'PROFESSIONAL_REVIEW_REQUIRED', 'NOT_ELIGIBLE'];
+  const env = mount(request => {
+    if (request.path === reviewPath) return reject(409, 'WEEKLY_REVIEW_PREREQUISITE_NOT_MET');
+    if (request.path === draftPath) return res(409, { error: { code: 'PLANNING_PREREQUISITE_NOT_MET', message: 'internal message',
+      details: { reason: reasons.shift() } } });
+    return planFixture(request);
+  });
+  await env.page().login(); await tick(); env.page().openReview(); await tick();
+  await env.page().generate();
+  assert.equal(env.page().data.offerPlan, true);
+  env.page().openPlan();
+  const page = env.page();
+  assert.equal(page.route, plan);
+  for (const [reason, profile] of [[/个人档案/, true], [/健康筛查/, true], [/HBTI/, false], [/咨询.*专业/, false], [/不支持.*自动/, false]]) {
+    await page.advance();
+    assert.equal(page.data.version, null);
+    assert.equal(page.data.offerProfile, profile);
+    assert.match(page.data.error, reason);
+    assert.doesNotMatch(page.data.error, /internal message/);
+  }
+  assert.equal(env.requests.filter(r => r.path.startsWith(versionPath)).length, 0);
+  env.check();
+});
+
+test('a stale version cannot advance and requires an explicit new draft', async () => {
+  let drafts = 0, validations = 0;
+  const env = mount(request => {
+    if (request.path === draftPath) { drafts++; return res(201, planModel('DRAFT', 'LOSS')); }
+    if (request.path === `${versionPath}/validation`) { validations++; return res(409, { error: { code: 'PLANNING_PREREQUISITE_NOT_MET',
+      message: 'internal message', details: { reason: 'PLAN_INPUTS_CHANGED' } } }); }
+    return planFixture(request);
+  });
+  await env.page().login(); await tick(); env.page().openPlan();
+  const page = env.page();
+  await page.advance(); await page.advance();
+  assert.match(page.data.error, /重新创建/); assert.equal(page.data.needsRestart, true);
+  await page.advance(); assert.equal(validations, 1);
+  page.restart(); await page.advance(); assert.equal(drafts, 2);
+  const keys = env.requests.filter(r => r.path === draftPath).map(r => r.headers['Idempotency-Key']);
+  assert.notEqual(keys[0], keys[1]);
+  env.check();
+});
+
+test('the plan route enforces the profile gate and discards draft responses and attempt keys on session change', async () => {
+  let release, drafts = 0, logins = 0;
+  const env = mount(request => {
+    if (request.path === `${auth}/login`) return res(200, { ...tokens(++logins === 1), userId: `user-${logins}`, sessionId: `session-${logins}` });
+    if (request.path === draftPath) {
+      if (++drafts === 1) return new Promise(resolve => { release = resolve; });
+      return res(201, planModel('DRAFT', 'LOSS'));
+    }
+    return planFixture(request);
+  });
+  env.show(`/${plan}`); assert.equal(env.page().route, login);
+  await env.page().login(); await tick();
+  env.show(`/${plan}`); assert.equal(env.page().route, profile);
+  const { session } = require('../.test-build/auth/runtime.js');
+  await session.logout();
+  await env.page().login(); await tick(); env.page().openPlan();
+  const oldPage = env.page();
+  const request = oldPage.advance(); await tick();
+  await session.logout();
+  assert.equal(oldPage.data.ready, false); assert.equal(oldPage.data.version, null);
+  await env.page().login(); await tick(); env.page().openPlan();
+  release(res(201, planModel('DRAFT', 'LOSS'))); await request;
+  assert.equal(env.page().data.version, null); assert.equal(oldPage.data.version, null);
+  await env.page().advance();
+  const keys = env.requests.filter(r => r.path === draftPath).map(r => r.headers['Idempotency-Key']);
+  assert.equal(drafts, 2); assert.notEqual(keys[0], keys[1]);
+  env.check();
+});
+
+test('activation conflict reads the same version and returns from review to the existing home when already active', async () => {
+  let active = false, reads = 0, writes = 0;
+  const env = mount(request => {
+    const { path } = request;
+    if (path === reviewPath) return reject(409, 'WEEKLY_REVIEW_PREREQUISITE_NOT_MET');
+    if (path === draftPath) return res(201, planModel('CONFIRMED', 'LOSS'));
+    if (path === `${versionPath}/activation`) { writes++; active = true; return reject(409, 'INVALID_PLAN_TRANSITION'); }
+    if (path === versionPath) { reads++; return res(200, planModel('ACTIVE', 'LOSS')); }
+    if (path === activePlanPath && active) return res(200, planModel('ACTIVE', 'LOSS'));
+    return planFixture(request);
+  });
+  await env.page().login(); await tick();
+  const origin = env.page();
+  origin.openReview(); await tick();
+  await env.page().generate(); env.page().openPlan();
+  await env.page().advance(); await env.page().advance(); await tick();
+  assert.equal(env.page(), origin);
+  assert.equal(origin.data.planState, 'ready');
+  assert.equal(writes, 1); assert.equal(reads, 1);
+  env.check();
+});
+
+test('activation is blocked when the server reevaluates screening after confirmation', async () => {
+  let attempts = 0;
+  const env = mount(request => {
+    if (request.path === draftPath) return res(201, planModel('CONFIRMED', 'LOSS'));
+    if (request.path === `${versionPath}/activation`) {
+      attempts++;
+      return res(409, { error: { code: 'PLANNING_PREREQUISITE_NOT_MET', message: 'do not display', details: { reason: 'PROFESSIONAL_REVIEW_REQUIRED' } } });
+    }
+    return planFixture(request);
+  });
+  await env.page().login(); await tick(); env.page().openPlan();
+  const page = env.page();
+  await page.advance(); await page.advance();
+  assert.equal(page.data.version.status, 'CONFIRMED');
+  assert.match(page.data.error, /筛查结果暂不允许.*咨询.*专业/);
+  assert.equal(page.data.needsRestart, true);
+  await page.advance();
+  assert.equal(attempts, 1);
+  assert.equal(env.page(), page);
+  env.check();
 });

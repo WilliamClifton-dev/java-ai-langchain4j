@@ -19,6 +19,7 @@
   <text class="notice" wx:if="{{pending === 'detail'}}">正在读取复盘详情…</text>
   <text class="notice" wx:if="{{notice}}">{{notice}}</text>
   <text class="error" wx:if="{{error}}" aria-role="alert">{{error}}</text>
+  <button class="action secondary" wx:if="{{offerPlan}}" bindtap="openPlan">创建并启用方案</button>
   <button class="action secondary" wx:if="{{detailId && error && !review}}" bindtap="showDetail">重新读取详情</button>
 
   <block wx:if="{{review}}">
