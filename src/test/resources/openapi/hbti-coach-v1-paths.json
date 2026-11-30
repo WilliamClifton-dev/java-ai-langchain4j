@@ -100,6 +100,14 @@
   "/api/v1/tracking/days/{date}": [
     "get"
   ],
+  "/api/v1/tracking/days/{date}/meals": [
+    "get",
+    "post"
+  ],
+  "/api/v1/tracking/days/{date}/meals/{mealId}": [
+    "put",
+    "delete"
+  ],
   "/api/v1/tracking/weekly-reviews": [
     "post"
   ],

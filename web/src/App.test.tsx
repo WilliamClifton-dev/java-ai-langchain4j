@@ -414,6 +414,8 @@ describe('account experience', () => {
       const path = String(input);
       if (path === '/api/v1/auth/session') return Promise.resolve(jsonResponse(session));
       if (path === '/api/v1/auth/csrf') return Promise.resolve(jsonResponse({ headerName: 'X-XSRF-TOKEN', token: 'csrf-value' }));
+      if (path === '/api/v1/profile') return Promise.resolve(jsonResponse({ timeZone: 'UTC' }));
+      if (path.endsWith('/meals')) return Promise.resolve(jsonResponse({ nutritionSource: 'NONE', meals: [], nutrition: null, mealTotals: null }));
       if (path.startsWith('/api/v1/tracking/days/')) return Promise.resolve(jsonResponse({
         localDate: path.split('/').at(-1),
         metric: saved ? { id: 'metric-1', localDate: path.split('/').at(-1), weightKg: 70.2, steps: 8000, activityMinutes: 45, sleepMinutes: 450, sleepQuality: 4, createdAt: '2026-08-16T12:00:00Z' } : null,
@@ -430,7 +432,7 @@ describe('account experience', () => {
     const user = userEvent.setup();
     render(<App />);
     expect(await screen.findByRole('heading', { name: '每日执行记录' })).toBeInTheDocument();
-    await user.type(screen.getByLabelText('体重（kg）'), '70.2');
+    await user.type(await screen.findByLabelText('体重（kg）'), '70.2');
     await user.type(screen.getByLabelText('步数（步）'), '8000');
     await user.click(screen.getByRole('button', { name: '保存身体与活动记录' }));
 

@@ -1,18 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, AlertTriangle, CheckCircle2, Dumbbell, Utensils } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 
 import type { DailyMetricInput, NutritionInput, TrainingInput } from '../api/domain';
 import { api, isApiError } from '../api/http';
-
-function today() {
-  const now = new Date();
-  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-}
-
-function keyFor(prefix: string) {
-  return globalThis.crypto?.randomUUID?.() ?? `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
+import { MealSection } from '../tracking/MealSection';
+import { dayKey, mealError, mealsKey, newKey, refreshNutrition, trackingDateRange } from '../tracking/mealSupport';
 
 function optionalNumber(value: string) {
   return value === '' ? undefined : Number(value);
@@ -26,37 +20,49 @@ function errorText(error: unknown) {
 }
 
 export function TrackingPage() {
+  const profile = useQuery({ queryKey: ['profile'], queryFn: api.getProfile });
+  const [dateSelection, setDateSelection] = useState<string>();
+  const range = profile.data?.timeZone ? trackingDateRange(profile.data.timeZone) : undefined;
+  const localDate = dateSelection ?? range?.max ?? '';
+  const validDate = range && localDate >= range.min && localDate <= range.max && /^\d{4}-\d{2}-\d{2}$/.test(localDate);
+  return <main className="workspace workspace-wide tracking-page">
+    <header className="page-heading">
+      <div><p className="eyebrow">每日事实 · 明确单位</p><h1>每日执行记录</h1></div>
+      <div className="date-control field"><label htmlFor="tracking-date">记录日期{profile.data && `（${profile.data.timeZone}）`}</label><input id="tracking-date" type="date" value={localDate} min={range?.min} max={range?.max} disabled={!range} onChange={(event) => setDateSelection(event.target.value)} /></div>
+    </header>
+    {profile.isPending && <p role="status">正在读取资料时区…</p>}
+    {profile.isError && <div className="notice notice-error" role="alert">{isApiError(profile.error) && profile.error.status === 404 ? <span>请先在<Link to="/profile">个人资料</Link>设置时区。</span> : mealError(profile.error)} <button className="button button-ghost" type="button" onClick={() => void profile.refetch()}>重试读取资料</button></div>}
+    {profile.data && !range && <p className="notice notice-error" role="alert">浏览器无法识别资料时区，请在<Link to="/profile">个人档案</Link>中选择可识别的时区。</p>}
+    {range && !validDate && <p className="notice" role="status">请选择 {range.min} 至 {range.max} 之间的记录日期。</p>}
+    {validDate && <TrackingDay key={localDate} localDate={localDate} />}
+  </main>;
+}
+
+function TrackingDay({ localDate }: { localDate: string }) {
   const queryClient = useQueryClient();
-  const [localDate, setLocalDate] = useState(today);
   const [metric, setMetric] = useState({ weightKg: '', steps: '', activityMinutes: '', sleepMinutes: '', sleepQuality: '' });
   const [nutrition, setNutrition] = useState({ energyKcal: '', proteinG: '', carbohydrateG: '', fatG: '' });
   const [training, setTraining] = useState<TrainingInput>({ localDate, trainingType: 'STRENGTH', durationMinutes: 45, intensity: 'MODERATE' });
   const metricKey = useRef<string | undefined>(undefined);
   const nutritionKey = useRef<string | undefined>(undefined);
   const trainingKey = useRef<string | undefined>(undefined);
-  const summaryQuery = useQuery({ queryKey: ['tracking', 'day', localDate], queryFn: () => api.getDailySummary(localDate) });
-
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['tracking', 'day', localDate] });
+  const summaryQuery = useQuery({ queryKey: dayKey(localDate), queryFn: ({ signal }) => api.getDailySummary(localDate, signal) });
+  const meals = useQuery({ queryKey: mealsKey(localDate), queryFn: ({ signal }) => api.getMeals(localDate, signal) });
+  const allowManual = meals.data?.nutritionSource === 'NONE' && !meals.isError && !meals.isFetching;
+  const refresh = () => queryClient.invalidateQueries({ queryKey: dayKey(localDate), exact: true });
   const metricMutation = useMutation({
-    mutationFn: (input: DailyMetricInput) => api.recordDailyMetric(input, metricKey.current ?? (metricKey.current = keyFor('metric'))),
+    mutationFn: (input: DailyMetricInput) => api.recordDailyMetric(input, metricKey.current ?? (metricKey.current = newKey('metric'))),
     onSuccess: async () => { metricKey.current = undefined; await refresh(); },
   });
   const nutritionMutation = useMutation({
-    mutationFn: (input: NutritionInput) => api.recordNutrition(input, nutritionKey.current ?? (nutritionKey.current = keyFor('nutrition'))),
-    onSuccess: async () => { nutritionKey.current = undefined; await refresh(); },
+    mutationFn: (input: NutritionInput) => api.recordNutrition(input, nutritionKey.current ?? (nutritionKey.current = newKey('nutrition'))),
+    onSuccess: async () => { nutritionKey.current = undefined; await refreshNutrition(queryClient, localDate); },
+    onError: async (error) => { if (isApiError(error, 'TRACKING_DATE_CONFLICT')) await refreshNutrition(queryClient, localDate); },
   });
   const trainingMutation = useMutation({
-    mutationFn: (input: TrainingInput) => api.recordTraining(input, trainingKey.current ?? (trainingKey.current = keyFor('training'))),
+    mutationFn: (input: TrainingInput) => api.recordTraining(input, trainingKey.current ?? (trainingKey.current = newKey('training'))),
     onSuccess: async () => { trainingKey.current = undefined; await refresh(); },
   });
-
-  function changeDate(value: string) {
-    setLocalDate(value);
-    setTraining((current) => ({ ...current, localDate: value }));
-    metricKey.current = undefined;
-    nutritionKey.current = undefined;
-    trainingKey.current = undefined;
-  }
 
   function submitMetric(event: FormEvent) {
     event.preventDefault();
@@ -66,16 +72,14 @@ export function TrackingPage() {
 
   function submitNutrition(event: FormEvent) {
     event.preventDefault();
+    if (!allowManual || nutritionMutation.isPending) return;
     nutritionMutation.mutate({ localDate, energyKcal: Number(nutrition.energyKcal), proteinG: Number(nutrition.proteinG), carbohydrateG: Number(nutrition.carbohydrateG), fatG: Number(nutrition.fatG) });
   }
 
-  return <main className="workspace workspace-wide tracking-page">
-    <header className="page-heading">
-      <div><p className="eyebrow">每日事实 · 明确单位</p><h1>每日执行记录</h1></div>
-      <div className="date-control field"><label htmlFor="tracking-date">记录日期</label><input id="tracking-date" type="date" value={localDate} max={today()} onChange={(event) => changeDate(event.target.value)} /></div>
-    </header>
-
+  return <>
     <DailySummaryPanel loading={summaryQuery.isLoading} error={summaryQuery.error} summary={summaryQuery.data} />
+
+    <MealSection date={localDate} query={meals} />
 
     <div className="tracking-form-grid">
       <form className="entry-form" onSubmit={submitMetric}>
@@ -92,15 +96,17 @@ export function TrackingPage() {
       </form>
 
       <form className="entry-form" onSubmit={submitNutrition}>
-        <FormHeading icon={<Utensils size={19} />} title="营养汇总" detail="每天一份汇总，能量为 kcal" />
-        <div className="compact-form-grid">
+        <FormHeading icon={<Utensils size={19} />} title="全天手动营养记录" detail="每天一份汇总，能量为 kcal" />
+        {meals.data?.nutritionSource === 'MEALS' && <p className="notice">当天已使用逐餐记录，不能通过手动表单覆盖汇总。</p>}
+        {meals.data?.nutritionSource === 'MANUAL' && <p className="notice">当天的手动营养已记录，可在每日营养概览查看。</p>}
+        <fieldset className="compact-form-grid meal-fields" disabled={!allowManual || nutritionMutation.isPending}>
           <NumberField required label="能量（kcal）" value={nutrition.energyKcal} min="0" max="10000" onChange={(value) => { setNutrition((current) => ({ ...current, energyKcal: value })); nutritionKey.current = undefined; }} />
           <NumberField required label="蛋白质（g）" value={nutrition.proteinG} step="0.1" min="0" max="1000" onChange={(value) => { setNutrition((current) => ({ ...current, proteinG: value })); nutritionKey.current = undefined; }} />
           <NumberField required label="碳水（g）" value={nutrition.carbohydrateG} step="0.1" min="0" max="1000" onChange={(value) => { setNutrition((current) => ({ ...current, carbohydrateG: value })); nutritionKey.current = undefined; }} />
           <NumberField required label="脂肪（g）" value={nutrition.fatG} step="0.1" min="0" max="1000" onChange={(value) => { setNutrition((current) => ({ ...current, fatG: value })); nutritionKey.current = undefined; }} />
-        </div>
-        <MutationState mutation={nutritionMutation} />
-        <button className="button button-primary" type="submit" disabled={nutritionMutation.isPending}>保存营养汇总</button>
+        </fieldset>
+        <MutationState mutation={nutritionMutation} describeError={mealError} />
+        <button className="button button-primary" type="submit" disabled={!allowManual || nutritionMutation.isPending}>保存营养汇总</button>
       </form>
 
       <form className="entry-form" onSubmit={(event) => { event.preventDefault(); trainingMutation.mutate(training); }}>
@@ -114,7 +120,7 @@ export function TrackingPage() {
         <button className="button button-primary" type="submit" disabled={trainingMutation.isPending}>添加训练记录</button>
       </form>
     </div>
-  </main>;
+  </>;
 }
 
 function FormHeading({ icon, title, detail }: { icon: React.ReactNode; title: string; detail: string }) {
@@ -126,8 +132,8 @@ function NumberField({ label, value, onChange, required, ...input }: { label: st
   return <label className="field" htmlFor={id}><span>{label}</span><input id={id} type="number" value={value} required={required} onChange={(event) => onChange(event.target.value)} {...input} /></label>;
 }
 
-function MutationState({ mutation }: { mutation: { isError: boolean; isSuccess: boolean; error: unknown } }) {
-  if (mutation.isError) return <div className="notice notice-error" role="alert"><AlertTriangle size={16} />{errorText(mutation.error)}</div>;
+function MutationState({ mutation, describeError = errorText }: { mutation: { isError: boolean; isSuccess: boolean; error: unknown }; describeError?: (error: unknown) => string }) {
+  if (mutation.isError) return <div className="notice notice-error" role="alert"><AlertTriangle size={16} />{describeError(mutation.error)}</div>;
   if (mutation.isSuccess) return <div className="notice notice-success" role="status"><CheckCircle2 size={16} />记录已保存</div>;
   return null;
 }
@@ -139,7 +145,6 @@ function DailySummaryPanel({ loading, error, summary }: { loading: boolean; erro
   return <section className="daily-summary" aria-label="当日汇总">
     <div><span>体重</span><strong>{summary.metric?.weightKg != null ? `${summary.metric.weightKg} kg` : '未记录'}</strong></div>
     <div><span>步数</span><strong>{summary.metric?.steps != null ? `${summary.metric.steps} 步` : '未记录'}</strong></div>
-    <div><span>能量</span><strong>{summary.nutrition ? `${summary.nutrition.energyKcal} kcal` : '未记录'}</strong></div>
     <div><span>训练</span><strong>{summary.trainingMinutes ? `${summary.trainingMinutes} 分钟` : '未记录'}</strong></div>
     <div><span>睡眠</span><strong>{summary.metric?.sleepMinutes != null ? `${summary.metric.sleepMinutes} 分钟` : '未记录'}</strong></div>
   </section>;

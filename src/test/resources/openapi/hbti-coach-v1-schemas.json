@@ -45,6 +45,99 @@
       ],
       "required": []
     },
+    "MealItemInput": {
+      "properties": [
+        "amount",
+        "foodId",
+        "itemId",
+        "unit"
+      ],
+      "required": [
+        "amount",
+        "unit"
+      ]
+    },
+    "MealRequest": {
+      "properties": [
+        "items",
+        "localTime",
+        "mealType"
+      ],
+      "required": [
+        "items",
+        "mealType"
+      ]
+    },
+    "MealDetails": {
+      "properties": [
+        "createdAt",
+        "id",
+        "items",
+        "localDate",
+        "localTime",
+        "mealType",
+        "subtotal",
+        "updatedAt",
+        "version"
+      ],
+      "required": []
+    },
+    "MealFoodSnapshot": {
+      "properties": [
+        "basisQuantity",
+        "basisUnit",
+        "brand",
+        "calculationVersion",
+        "caloriesKcal",
+        "carbohydrateG",
+        "fatG",
+        "fiberG",
+        "name",
+        "proteinG",
+        "sodiumMg"
+      ],
+      "required": []
+    },
+    "MealItemDetail": {
+      "properties": [
+        "amount",
+        "contribution",
+        "foodId",
+        "id",
+        "snapshot",
+        "unit"
+      ],
+      "required": []
+    },
+    "MealNutritionTotals": {
+      "properties": [
+        "carbohydrateG",
+        "energyKcal",
+        "fatG",
+        "fiberG",
+        "proteinG",
+        "sodiumMg"
+      ],
+      "required": []
+    },
+    "MealCreated": {
+      "properties": [
+        "meal",
+        "mealId",
+        "replayed"
+      ],
+      "required": []
+    },
+    "MealDay": {
+      "properties": [
+        "localDate",
+        "mealTotals",
+        "meals",
+        "nutrition",
+        "nutritionSource"
+      ],
+      "required": []
+    },
     "FoodRequest": {
       "properties": [
         "basisQuantity",
@@ -499,6 +592,7 @@
         "coachConversations",
         "dailyMetrics",
         "exportedAt",
+        "meals",
         "nutritionLogs",
         "plans",
         "profile",

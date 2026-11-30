@@ -24,11 +24,15 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Configuration
 @EnableConfigurationProperties(CorsProperties.class)
 public class SecurityConfig {
+    private static final String MEALS = "/api/v1/tracking/days/{date}/meals";
+    private static final String MEAL = MEALS + "/{mealId}";
+
     @Bean
     CookieBearerTokenResolver bearerTokenResolver() {
         return new CookieBearerTokenResolver();
@@ -47,6 +51,14 @@ public class SecurityConfig {
         config.setMaxAge(properties.maxAge().toSeconds());
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        // Permit optimistic concurrency headers only on the new routes.
+        var mealConfig = new CorsConfiguration(config);
+        var mealHeaders = new ArrayList<>(config.getAllowedHeaders());
+        mealHeaders.add("If-Match");
+        mealConfig.setAllowedHeaders(mealHeaders);
+        mealConfig.setExposedHeaders(List.of("X-Request-ID", "ETag"));
+        source.registerCorsConfiguration(MEALS, mealConfig);
+        source.registerCorsConfiguration(MEAL, mealConfig);
         source.registerCorsConfiguration("/api/**", config);
         return source;
     }
@@ -61,6 +73,14 @@ public class SecurityConfig {
     ) throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         var adminRoutes = PathPatternRequestMatcher.withDefaults().matcher("/api/v1/admin/**");
+        var mealCollection = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST,
+                MEALS);
+        var mealUpdate = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.PUT,
+                MEAL);
+        var mealDelete = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.DELETE,
+                MEAL);
+        RequestMatcher mealWrites = request -> mealCollection.matches(request)
+                || mealUpdate.matches(request) || mealDelete.matches(request);
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -97,7 +117,7 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, exception) -> {
                             // CSRF runs before bearer authentication. Preserve 401 for anonymous protected writes.
                             if (exception instanceof CsrfException
-                                    && adminRoutes.matches(request)) {
+                                    && (adminRoutes.matches(request) || mealWrites.matches(request))) {
                                 try {
                                     if (bearerTokenResolver.resolve(request) == null) {
                                         securityErrorWriter.commence(request, response,
@@ -112,7 +132,8 @@ public class SecurityConfig {
                             securityErrorWriter.handle(request, response, exception);
                         })
                 )
-                .addFilterAfter(cookieWriteCsrfFilter(adminRoutes,
+                .addFilterAfter(cookieWriteCsrfFilter(request -> adminRoutes.matches(request)
+                        || mealWrites.matches(request) && CookieBearerTokenResolver.hasAccessCookie(request),
                         csrfRepository, securityErrorWriter), BearerTokenAuthenticationFilter.class)
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .bearerTokenResolver(bearerTokenResolver)

@@ -12,6 +12,10 @@ import type {
   FoodPage,
   HbtiDefinition,
   HbtiResult,
+  Meal,
+  MealCreated,
+  MealDay,
+  MealInput,
   NutritionInput,
   NutritionLog,
   Profile,
@@ -152,7 +156,7 @@ async function parseBody(response: Response): Promise<unknown> {
   return response.json();
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, onHeaders?: (headers: Headers) => void): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (init.body && !headers.has('Content-Type')) {
@@ -176,6 +180,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     );
   }
 
+  onHeaders?.(response.headers);
   return body as T;
 }
 
@@ -187,11 +192,11 @@ function csrfContract(): Promise<CsrfContract> {
   return csrfPromise;
 }
 
-async function mutate<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function mutate<T>(path: string, init: RequestInit = {}, onHeaders?: (headers: Headers) => void): Promise<T> {
   const csrf = await csrfContract();
   const headers = new Headers(init.headers);
   headers.set(csrf.headerName, csrf.token);
-  return request<T>(path, { ...init, method: init.method ?? 'POST', headers });
+  return request<T>(path, { ...init, method: init.method ?? 'POST', headers }, onHeaders);
 }
 
 const COACH_SCENES = new Set<CoachScene>([
@@ -318,6 +323,17 @@ async function streamCoach(
 const ADMIN_FOODS = '/api/v1/admin/foods';
 const FOODS = '/api/v1/foods';
 
+function mealsPath(date: string, id?: string) {
+  const base = `/api/v1/tracking/days/${encodeURIComponent(date)}/meals`;
+  return id === undefined ? base : `${base}/${encodeURIComponent(id)}`;
+}
+
+async function mealWrite<T>(path: string, init: RequestInit) {
+  let etag: string | null = null;
+  const data = await mutate<T>(path, init, (headers) => { etag = headers.get('ETag'); });
+  return { data, etag };
+}
+
 export const api = {
   listFoods: ({ keyword, page, pageSize }: Omit<FoodListOptions, 'active'>, signal?: AbortSignal) => {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
@@ -325,6 +341,13 @@ export const api = {
     return request<FoodPage>(`${FOODS}?${params}`, { signal });
   },
   getFood: (id: string, signal?: AbortSignal) => request<Food>(`${FOODS}/${encodeURIComponent(id)}`, { signal }),
+  getMeals: (date: string, signal?: AbortSignal) => request<MealDay>(mealsPath(date), { signal }),
+  createMeal: (date: string, input: MealInput, idempotencyKey: string) =>
+    mealWrite<MealCreated>(mealsPath(date), { headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(input) }),
+  updateMeal: (date: string, meal: Pick<Meal, 'id' | 'version'>, input: MealInput) =>
+    mealWrite<Meal>(mealsPath(date, meal.id), { method: 'PUT', headers: { 'If-Match': `"${meal.version}"` }, body: JSON.stringify(input) }),
+  deleteMeal: (date: string, meal: Pick<Meal, 'id' | 'version'>) =>
+    mutate<void>(mealsPath(date, meal.id), { method: 'DELETE', headers: { 'If-Match': `"${meal.version}"` } }),
   listAdminFoods: ({ keyword, page, pageSize, active }: FoodListOptions, signal?: AbortSignal) => {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
     if (keyword) params.set('keyword', keyword);
@@ -376,8 +399,8 @@ export const api = {
     mutate<WeightPlan>(`/api/v1/plans/${encodeURIComponent(plan.planId)}/versions/${encodeURIComponent(plan.id)}/activation`, {
       headers: { 'Idempotency-Key': idempotencyKey },
     }),
-  getDailySummary: (localDate: string) => request<DailySummary>(
-    `/api/v1/tracking/days/${encodeURIComponent(localDate)}`,
+  getDailySummary: (localDate: string, signal?: AbortSignal) => request<DailySummary>(
+    `/api/v1/tracking/days/${encodeURIComponent(localDate)}`, { signal },
   ),
   recordDailyMetric: (input: DailyMetricInput, idempotencyKey: string) =>
     mutate<TrackingWrite<DailyMetric>>('/api/v1/tracking/daily-metrics', {

@@ -145,6 +145,9 @@ public interface AccountDataLifecycleMapper {
             """)
     List<MessageRow> findMessages(String userId);
 
+    @Select("SELECT id FROM user_account WHERE id = #{userId} FOR UPDATE")
+    String lockAccount(String userId);
+
     @Update("UPDATE audit_event SET user_id = NULL WHERE user_id = #{userId}")
     int anonymizeAuditEvents(String userId);
 

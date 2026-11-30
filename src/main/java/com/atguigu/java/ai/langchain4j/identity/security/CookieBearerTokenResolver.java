@@ -26,7 +26,11 @@ public class CookieBearerTokenResolver implements BearerTokenResolver {
         return headerToken != null ? headerToken : cookieToken;
     }
 
-    private String findCookie(HttpServletRequest request) {
+    static boolean hasAccessCookie(HttpServletRequest request) {
+        return findCookie(request) != null;
+    }
+
+    private static String findCookie(HttpServletRequest request) {
         if (request.getCookies() == null) {
             return null;
         }

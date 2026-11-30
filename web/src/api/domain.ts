@@ -252,3 +252,70 @@ export interface FoodPage {
   pageSize: number;
   totalItems: number;
 }
+
+export type NutritionSource = 'NONE' | 'MANUAL' | 'MEALS';
+export type MealType = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK' | 'OTHER';
+
+export interface MealNutritionTotals {
+  energyKcal: number;
+  proteinG: number;
+  carbohydrateG: number;
+  fatG: number;
+  fiberG: number | null;
+  sodiumMg: number | null;
+}
+
+export interface MealFoodSnapshot {
+  name: string;
+  brand: string | null;
+  basisQuantity: number;
+  basisUnit: FoodBasisUnit;
+  caloriesKcal: number;
+  proteinG: number;
+  carbohydrateG: number;
+  fatG: number;
+  fiberG: number | null;
+  sodiumMg: number | null;
+  calculationVersion: number;
+}
+
+export interface MealItem {
+  id: string;
+  foodId: string;
+  amount: number;
+  unit: FoodBasisUnit;
+  snapshot: MealFoodSnapshot;
+  contribution: MealNutritionTotals;
+}
+
+export interface Meal {
+  id: string;
+  localDate: string;
+  mealType: MealType;
+  localTime: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  items: MealItem[];
+  subtotal: MealNutritionTotals;
+}
+
+export interface MealDay {
+  localDate: string;
+  nutritionSource: NutritionSource;
+  meals: Meal[];
+  nutrition: NutritionLog | null;
+  mealTotals: MealNutritionTotals | null;
+}
+
+export interface MealInput {
+  mealType: MealType;
+  localTime: string | null;
+  items: Array<{ itemId?: string; foodId?: string; amount: number; unit: FoodBasisUnit }>;
+}
+
+export interface MealCreated {
+  mealId: string;
+  meal: Meal | null;
+  replayed: boolean;
+}

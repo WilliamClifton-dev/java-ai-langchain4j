@@ -42,11 +42,14 @@ public class WeeklyReviewService {
 
     @Transactional
     public WeeklyReviewWrite generate(String userId, LocalDate windowEnd) {
-        validateRequest(userId, windowEnd);
-        LocalDate windowStart = windowEnd.minusDays(WINDOW_DAYS - 1L);
+        if (userId == null || userId.isBlank() || windowEnd == null) {
+            throw new InvalidWeeklyReviewException("User and window end are required");
+        }
         if (mapper.lockUser(userId) == null) {
             throw new InvalidWeeklyReviewException("User is invalid");
         }
+        validateWindow(userId, windowEnd);
+        LocalDate windowStart = windowEnd.minusDays(WINDOW_DAYS - 1L);
         WeightPlanVersion plan = plans.currentActive(userId).orElseThrow(() ->
                 new WeeklyReviewPrerequisiteException("An active plan is required"));
         List<WeeklyMetricFact> metrics = mapper.metrics(userId, windowStart, windowEnd);
@@ -87,10 +90,7 @@ public class WeeklyReviewService {
         return mapper.findById(userId, reviewId);
     }
 
-    private void validateRequest(String userId, LocalDate windowEnd) {
-        if (userId == null || userId.isBlank() || windowEnd == null) {
-            throw new InvalidWeeklyReviewException("User and window end are required");
-        }
+    private void validateWindow(String userId, LocalDate windowEnd) {
         UserProfile profile = profiles.find(userId).orElseThrow(() ->
                 new WeeklyReviewPrerequisiteException("A profile is required"));
         LocalDate today;

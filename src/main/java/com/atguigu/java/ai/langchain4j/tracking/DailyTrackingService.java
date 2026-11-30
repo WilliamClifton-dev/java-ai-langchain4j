@@ -68,6 +68,8 @@ public class DailyTrackingService {
     ) {
         requireUser(userId);
         validateNutrition(command);
+        // Lock before the first consistent read (including the profile lookup).
+        lockActiveAccount(userId);
         validateDate(userId, command.localDate());
         String keyHash = keyHash(idempotencyKey);
         NutritionLog normalized = new NutritionLog(
@@ -76,7 +78,6 @@ public class DailyTrackingService {
                 decimal(command.fatG(), 1), now()
         );
         String payloadHash = sha256(canonical(normalized));
-        lockUser(userId);
         Optional<NutritionRow> replay = mapper.nutritionByKey(userId, keyHash);
         if (replay.isPresent()) {
             verifyPayload(replay.get().payloadHash(), payloadHash);
@@ -151,7 +152,7 @@ public class DailyTrackingService {
         }
     }
 
-    private void validateDate(String userId, LocalDate date) {
+    void validateDate(String userId, LocalDate date) {
         if (date == null) throw new InvalidTrackingRequestException("Tracking date is required");
         UserProfile profile = profiles.find(userId)
                 .orElseThrow(() -> new InvalidTrackingRequestException("Profile is required"));
@@ -169,7 +170,13 @@ public class DailyTrackingService {
         if (mapper.lockUser(userId) == null) throw new InvalidTrackingRequestException("User is invalid");
     }
 
-    private String keyHash(String key) {
+    void lockActiveAccount(String userId) {
+        if (!"ACTIVE".equals(mapper.lockAccountStatus(userId))) {
+            throw new InvalidTrackingRequestException("Active user is required");
+        }
+    }
+
+    static String keyHash(String key) {
         if (key == null || key.isBlank() || key.getBytes(StandardCharsets.UTF_8).length > MAX_KEY_BYTES) {
             throw new InvalidTrackingRequestException("Idempotency key is invalid");
         }
@@ -217,7 +224,7 @@ public class DailyTrackingService {
                 + value.durationMinutes() + "|" + value.intensity();
     }
 
-    private String sha256(String value) {
+    static String sha256(String value) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(value.getBytes(StandardCharsets.UTF_8)));

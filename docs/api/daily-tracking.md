@@ -44,7 +44,7 @@ Required header: `Idempotency-Key`, 1-128 UTF-8 bytes.
 }
 ```
 
-There is one nutrition summary per owner and local date.
+There is one nutrition summary per owner and local date. This endpoint writes an all-day `MANUAL` summary (also used by the coach's `record_nutrition` tool). It cannot overwrite a `MEALS` summary: it returns the existing `409 TRACKING_DATE_CONFLICT` for such a date. A `MANUAL` day also prevents creating new meals; the two sources are never added together. See the [Meals API](meals.md) for recording and editing individual meals.
 
 ## Write Training
 
@@ -69,7 +69,7 @@ New writes return `201` with `{ "record": ..., "replayed": false }`. Replaying t
 
 `GET /api/v1/tracking/days/{localDate}`
 
-The response contains nullable metric and nutrition facts, training sessions ordered by creation time and ID, and deterministic `trainingMinutes`.
+The response contains nullable metric and nutrition facts, training sessions ordered by creation time and ID, and deterministic `trainingMinutes`. Nutrition retains the same JSON shape for both sources. A meal-derived summary may represent only part of a day; when the last meal is removed, the response returns `nutrition: null` instead of a zero-valued row. Use the Meals API if the source or underlying meal details are needed.
 
 ## Stable Errors
 

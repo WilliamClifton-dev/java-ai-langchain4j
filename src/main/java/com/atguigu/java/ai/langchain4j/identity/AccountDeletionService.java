@@ -18,7 +18,7 @@ public class AccountDeletionService {
         if (!CONFIRMATION.equals(confirmation)) {
             throw new InvalidAccountDeletionConfirmationException();
         }
-        if (mapper.findAccount(userId).isEmpty()) {
+        if (mapper.lockAccount(userId) == null) {
             throw new AccountDataNotFoundException();
         }
 

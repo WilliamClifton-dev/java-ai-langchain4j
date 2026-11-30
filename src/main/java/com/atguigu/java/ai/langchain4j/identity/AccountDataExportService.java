@@ -1,7 +1,9 @@
 package com.atguigu.java.ai.langchain4j.identity;
 
 import com.atguigu.java.ai.langchain4j.identity.api.AccountDataExport;
+import com.atguigu.java.ai.langchain4j.tracking.MealService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -16,13 +18,15 @@ public class AccountDataExportService {
 
     private final AccountDataLifecycleMapper mapper;
     private final Clock clock;
+    private final MealService meals;
 
-    public AccountDataExportService(AccountDataLifecycleMapper mapper, Clock clock) {
+    public AccountDataExportService(AccountDataLifecycleMapper mapper, Clock clock, MealService meals) {
         this.mapper = mapper;
         this.clock = clock;
+        this.meals = meals;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public AccountDataExport export(String userId) {
         AccountDataLifecycleMapper.AccountRow account = mapper.findAccount(userId)
                 .orElseThrow(AccountDataNotFoundException::new);
@@ -108,7 +112,8 @@ public class AccountDataExportService {
                         row.createdAt())).toList(),
                 conversations.stream().map(row -> new AccountDataExport.Conversation(
                         row.id(), row.createdAt(), row.updatedAt(),
-                        messagesByConversation.getOrDefault(row.id(), List.of()))).toList()
+                        messagesByConversation.getOrDefault(row.id(), List.of()))).toList(),
+                meals.export(userId)
         );
     }
 

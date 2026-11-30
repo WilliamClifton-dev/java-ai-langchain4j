@@ -1,6 +1,8 @@
 package com.atguigu.java.ai.langchain4j.tracking;
 
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Update;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -13,6 +15,9 @@ import java.util.Optional;
 interface DailyTrackingMapper {
     @Select("SELECT id FROM user_account WHERE id = #{userId} FOR UPDATE")
     String lockUser(String userId);
+
+    @Select("SELECT status FROM user_account WHERE id = #{userId} FOR UPDATE")
+    String lockAccountStatus(String userId);
 
     @Insert("""
             INSERT INTO daily_metric (id, user_id, local_date, idempotency_key_hash, payload_hash,
@@ -50,17 +55,36 @@ interface DailyTrackingMapper {
 
     @Select("""
             SELECT id, local_date, energy_kcal, protein_g, carbohydrate_g, fat_g,
-                   created_at, payload_hash
+                   created_at, payload_hash, entry_source
             FROM nutrition_log WHERE user_id = #{userId} AND idempotency_key_hash = #{keyHash}
+              AND entry_source = 'MANUAL'
             """)
     Optional<NutritionRow> nutritionByKey(@Param("userId") String userId, @Param("keyHash") String keyHash);
 
     @Select("""
             SELECT id, local_date, energy_kcal, protein_g, carbohydrate_g, fat_g,
-                   created_at, payload_hash
+                   created_at, payload_hash, entry_source
             FROM nutrition_log WHERE user_id = #{userId} AND local_date = #{date}
             """)
     Optional<NutritionRow> nutritionByDate(@Param("userId") String userId, @Param("date") LocalDate date);
+
+    @Insert("""
+            INSERT INTO nutrition_log (id, user_id, local_date, entry_source, energy_kcal, protein_g,
+                carbohydrate_g, fat_g, created_at)
+            VALUES (#{record.id}, #{userId}, #{record.localDate}, 'MEALS', #{record.energyKcal},
+                #{record.proteinG}, #{record.carbohydrateG}, #{record.fatG}, #{record.createdAt})
+            """)
+    void insertMealProjection(@Param("userId") String userId, @Param("record") NutritionLog record);
+
+    @Update("""
+            UPDATE nutrition_log SET energy_kcal = #{record.energyKcal}, protein_g = #{record.proteinG},
+                carbohydrate_g = #{record.carbohydrateG}, fat_g = #{record.fatG}
+            WHERE user_id = #{userId} AND local_date = #{record.localDate} AND entry_source = 'MEALS'
+            """)
+    void updateMealProjection(@Param("userId") String userId, @Param("record") NutritionLog record);
+
+    @Delete("DELETE FROM nutrition_log WHERE user_id = #{userId} AND local_date = #{date} AND entry_source = 'MEALS'")
+    void deleteMealProjection(@Param("userId") String userId, @Param("date") LocalDate date);
 
     @Insert("""
             INSERT INTO training_log (id, user_id, local_date, idempotency_key_hash, payload_hash,

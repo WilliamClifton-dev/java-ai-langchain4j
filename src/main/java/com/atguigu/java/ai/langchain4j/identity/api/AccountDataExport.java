@@ -1,5 +1,7 @@
 package com.atguigu.java.ai.langchain4j.identity.api;
 
+import com.atguigu.java.ai.langchain4j.tracking.MealDetails;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -17,7 +19,8 @@ public record AccountDataExport(
         List<Nutrition> nutritionLogs,
         List<Training> trainingLogs,
         List<WeeklyReview> weeklyReviews,
-        List<Conversation> coachConversations
+        List<Conversation> coachConversations,
+        List<MealDetails> meals
 ) {
     public record Account(String id, String email, String status,
                           Instant createdAt, Instant updatedAt) { }

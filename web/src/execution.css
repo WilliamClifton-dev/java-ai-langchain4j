@@ -219,3 +219,35 @@
   .review-result-heading { flex-direction: column; }
   .review-metrics > div:not(:nth-child(3n + 1)) { border-left: 0; }
 }
+
+.meal-section { margin-top: 24px; overflow-wrap: anywhere; }
+.meal-section h2, .meal-section h3, .meal-section h4, .meal-section h5, .meal-section p { margin: 0; }
+.meal-section h2 { font-size: 1.1rem; }
+.meal-section h3 { font-size: 1rem; }
+.meal-section h4, .meal-section h5 { font-size: 0.9rem; }
+.meal-section time, .meal-preview p { color: var(--muted); }
+.meal-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.meal-section > header, .meal-card > header { justify-content: space-between; }
+.meal-section .button { align-self: center; }
+.meal-controls .field { flex: 1 1 13rem; min-width: 0; }
+.meal-fields { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.meal-editor, .meal-editor > fieldset, .meal-card, .meal-group, .meal-editor-item, .food-picker, .meal-confirm, .meal-day-summary { display: grid; min-width: 0; gap: 12px; }
+.meal-editor, .meal-card, .meal-editor-item, .meal-confirm, .meal-day-summary { border: 1px solid var(--line); border-radius: 6px; padding: clamp(12px, 3vw, 20px); }
+.meal-editor, .meal-day-summary { background: var(--accent-soft); }
+.meal-editor-item, .meal-confirm { background: var(--surface); }
+.meal-subtotal { padding-top: 12px; border-top: 1px solid var(--line); }
+.meal-item-list, .food-results { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.meal-item-list > li { padding-block: 8px; border-top: 1px solid var(--line); }
+.nutrition-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: 4px 14px; margin: 4px 0 0; }
+.nutrition-values dt { color: var(--muted); font-size: 0.75rem; }
+.nutrition-values dd { margin: 0; font-size: 0.9rem; font-weight: 600; }
+.food-result { display: grid; gap: 4px; width: 100%; background: var(--surface); color: inherit; border: 1px solid var(--line); border-radius: 5px; text-align: left; padding: 10px; font: inherit; cursor: pointer; }
+.food-result:disabled { opacity: 0.65; cursor: default; }
+.food-result:not(:disabled):hover { border-color: var(--accent); }
+.food-result span { color: var(--muted); font-size: 0.8rem; }
+.tracking-page .daily-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 720px) {
+  .tracking-page .daily-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .meal-section .button { width: auto; max-width: 100%; white-space: normal; }
+  .meal-editor .compact-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
