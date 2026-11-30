@@ -1,4 +1,4 @@
-import { Activity, BarChart3, ClipboardList, Home, LogOut, MessageCircle, ShieldCheck, Sparkles, Target } from 'lucide-react';
+import { Activity, BarChart3, ClipboardList, Home, LogOut, MessageCircle, ShieldCheck, Sparkles, Target, Utensils } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 
@@ -52,6 +52,7 @@ export function AppShell() {
         <NavLink to="/tracking"><Activity size={17} />记录</NavLink>
         <NavLink to="/review"><BarChart3 size={17} />回顾</NavLink>
         <NavLink to="/coach"><MessageCircle size={17} />教练</NavLink>
+        <NavLink to="/admin/foods"><Utensils size={17} aria-hidden="true" />管理后台</NavLink>
       </nav>
       <div className="context-bar">
         <ShieldCheck size={16} aria-hidden="true" />

@@ -26,6 +26,14 @@ public interface UserAccountMapper {
     Optional<UserAccount> findById(String id);
 
     @Select("""
+            SELECT EXISTS (
+                SELECT 1 FROM user_account
+                WHERE id = #{id} AND status = 'ACTIVE' AND is_admin = TRUE
+            )
+            """)
+    boolean isActiveAdmin(String id);
+
+    @Select("""
             SELECT id, normalized_email, password_hash, status, created_at, updated_at
             FROM user_account
             WHERE normalized_email = #{normalizedEmail}

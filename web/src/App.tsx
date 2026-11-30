@@ -13,6 +13,8 @@ import { PlanPage } from './pages/PlanPage';
 import { TrackingPage } from './pages/TrackingPage';
 import { WeeklyReviewPage } from './pages/WeeklyReviewPage';
 import { CoachPage } from './pages/CoachPage';
+import { AdminLayout } from './admin/AdminLayout';
+import { FoodsPage } from './admin/FoodsPage';
 
 export function App() {
   return <BrowserRouter><AuthProvider><AccountRoutes /></AuthProvider></BrowserRouter>;
@@ -35,6 +37,9 @@ function AccountRoutes() {
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/register" element={<AuthPage mode="register" />} />
           <Route element={<ProtectedRoute />}>
+            <Route path="admin" element={<AdminLayout />}>
+              <Route path="foods" element={<FoodsPage />} />
+            </Route>
             <Route element={<AppShell />}>
               <Route index element={<HomePage />} />
               <Route path="profile" element={<ProfilePage />} />

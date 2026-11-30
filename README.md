@@ -101,6 +101,8 @@ MySQL 默认连接 `jdbc:mysql://localhost:3306/hbti_coach`，默认用户名为
 
 ## API
 
+- [食物目录查询、维护与管理员授权](docs/api/foods.md)
+
 ### 发送消息
 
 ```http

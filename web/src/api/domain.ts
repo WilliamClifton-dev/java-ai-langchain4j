@@ -213,3 +213,42 @@ export type CoachStreamEvent =
   | { type: 'token'; sequence: number; text: string }
   | { type: 'completion'; conversationId: string }
   | { type: 'error'; code: string; message: string; retryable: boolean };
+
+export type FoodBasisUnit = 'G' | 'ML';
+
+export interface FoodInput {
+  name: string;
+  brand: string | null;
+  category: string | null;
+  basisQuantity: 100;
+  basisUnit: FoodBasisUnit;
+  caloriesKcal: number;
+  proteinG: number;
+  carbohydrateG: number;
+  fatG: number;
+  fiberG: number | null;
+  sodiumMg: number | null;
+  source: string | null;
+  notes: string | null;
+}
+
+export interface Food extends FoodInput {
+  id: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FoodListOptions {
+  keyword: string;
+  page: number;
+  pageSize: number;
+  active?: boolean;
+}
+
+export interface FoodPage {
+  items: Food[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+}

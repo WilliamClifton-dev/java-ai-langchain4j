@@ -22,7 +22,7 @@ public class AuditEventService {
     private static final int MAX_STRING_LENGTH = 128;
     private static final int MAX_DETAILS_LENGTH = 2000;
     private static final Set<String> ALLOWED_DETAIL_KEYS = Set.of(
-            "action", "context", "outcome", "planId", "reasonCode", "values", "versionId"
+            "action", "context", "foodId", "outcome", "planId", "reasonCode", "values", "versionId"
     );
     private static final Logger log = LoggerFactory.getLogger(AuditEventService.class);
     private final AuditEventMapper mapper;

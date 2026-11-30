@@ -1,0 +1,53 @@
+.admin-frame .topbar { min-height: 68px; }
+.admin-nav .admin-return { margin-inline-start: auto; white-space: nowrap; }
+.workspace.admin-workspace { width: min(100% - 32px, 1280px); padding-block: clamp(26px, 5vw, 54px); }
+.admin-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 18px; margin-bottom: 24px; }
+.admin-heading .page-heading { margin: 0; }
+.admin-heading h1 { margin: 0 0 8px; }
+.admin-muted, .admin-optional { color: var(--muted); font-size: 0.86rem; }
+.admin-optional { font-size: 0.78rem; font-weight: 400; }
+.admin-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: clamp(15px, 2.6vw, 25px); margin-bottom: 20px; }
+.admin-panel h2 { margin: 0; font-size: 1.18rem; }
+.admin-panel p { margin: 6px 0 0; line-height: 1.55; overflow-wrap: anywhere; }
+.admin-notice { margin: 0 0 18px; }
+.admin-list-header, .admin-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.admin-list-header p { margin: 0; }
+.admin-filters { display: grid; grid-template-columns: minmax(0, 360px) minmax(128px, 165px); gap: 14px; margin-block: 18px; }
+.admin-filters .field, .food-editor .field { min-width: 0; align-content: start; }
+.admin-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; border-block: 1px solid var(--line); }
+.admin-table-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.admin-table { width: 100%; min-width: 840px; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.admin-table th, .admin-table td { border-bottom: 1px solid var(--line); padding: 10px; text-align: left; }
+.admin-table thead th { background: var(--canvas); white-space: nowrap; }
+.admin-table tr:last-child td, .admin-table tbody tr:last-child th { border-bottom: 0; }
+.admin-table td:nth-child(2), .admin-table td:nth-child(3), .admin-food-name { min-width: 80px; max-width: 230px; overflow-wrap: anywhere; }
+.admin-panel .admin-scroll-hint { display: none; margin: 0 0 8px; }
+.admin-nowrap, .admin-status { white-space: nowrap; }
+.admin-status { display: inline-block; padding: 3px 8px; border-radius: 4px; color: var(--ink); background: var(--canvas); }
+.admin-status-enabled { color: var(--accent-strong); background: var(--accent-soft); }
+.admin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.admin-row-actions { flex-wrap: nowrap; }
+.admin-row-actions .button { min-height: 38px; padding: 6px 10px; white-space: nowrap; }
+.admin-pagination { padding-top: 16px; }
+.admin-state { display: grid; justify-items: center; gap: 10px; padding-block: 32px; text-align: center; }
+.admin-state h1, .admin-state h3, .admin-state p { margin: 0; }
+.admin-state p { color: var(--muted); }
+.admin-fields { min-width: 0; border: 0; margin: 18px 0 0; padding: 0; }
+.admin-fields + .admin-fields { border-top: 1px solid var(--line); }
+.admin-fields legend { padding: 0 8px 0 0; font-weight: 700; }
+.admin-fields p { margin-bottom: 14px; }
+.food-editor-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; }
+.food-editor .food-notes { grid-column: 1 / -1; }
+.food-editor textarea { width: 100%; resize: vertical; padding: 10px 12px; color: var(--ink); border: 1px solid #bcc5be; border-radius: 5px; background: #fbfcfa; }
+.food-editor .form-error { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.food-editor [aria-invalid=true] { border-color: var(--danger); }
+.admin-form-actions { margin-top: 16px; justify-content: flex-end; }
+.admin-sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+
+@media (max-width: 960px) { .admin-panel .admin-scroll-hint { display: block; } }
+@media (max-width: 800px) { .food-editor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 450px) {
+  .workspace.admin-workspace { width: calc(100% - 24px); }
+  .admin-filters, .food-editor-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-heading > .button { width: 100%; }
+}

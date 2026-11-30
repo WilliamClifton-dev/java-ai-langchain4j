@@ -6,6 +6,10 @@ import type {
   DailyMetric,
   DailyMetricInput,
   DailySummary,
+  Food,
+  FoodInput,
+  FoodListOptions,
+  FoodPage,
   HbtiDefinition,
   HbtiResult,
   NutritionInput,
@@ -311,7 +315,29 @@ async function streamCoach(
   if (!terminal) throw new ApiError(502, 'STREAM_INTERRUPTED', '教练连接在完成前中断');
 }
 
+const ADMIN_FOODS = '/api/v1/admin/foods';
+const FOODS = '/api/v1/foods';
+
 export const api = {
+  listFoods: ({ keyword, page, pageSize }: Omit<FoodListOptions, 'active'>, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (keyword) params.set('keyword', keyword);
+    return request<FoodPage>(`${FOODS}?${params}`, { signal });
+  },
+  getFood: (id: string, signal?: AbortSignal) => request<Food>(`${FOODS}/${encodeURIComponent(id)}`, { signal }),
+  listAdminFoods: ({ keyword, page, pageSize, active }: FoodListOptions, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (keyword) params.set('keyword', keyword);
+    if (active !== undefined) params.set('active', String(active));
+    return request<FoodPage>(`${ADMIN_FOODS}?${params}`, { signal });
+  },
+  createFood: (food: FoodInput) => mutate<Food>(ADMIN_FOODS, { body: JSON.stringify(food) }),
+  updateFood: (id: string, food: FoodInput) => mutate<Food>(`${ADMIN_FOODS}/${encodeURIComponent(id)}`, {
+    method: 'PUT', body: JSON.stringify(food),
+  }),
+  setFoodActive: (id: string, active: boolean) => mutate<Food>(`${ADMIN_FOODS}/${encodeURIComponent(id)}/status`, {
+    method: 'PUT', body: JSON.stringify({ active }),
+  }),
   getSession: () => request<AuthSession>('/api/v1/auth/session'),
   register: (credentials: AuthCredentials) => authenticate('/api/v1/auth/register', credentials),
   login: (credentials: AuthCredentials) => authenticate('/api/v1/auth/login', credentials),

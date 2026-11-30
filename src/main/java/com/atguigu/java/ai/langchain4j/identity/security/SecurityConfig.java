@@ -1,13 +1,25 @@
 package com.atguigu.java.ai.langchain4j.identity.security;
 
+import com.atguigu.java.ai.langchain4j.identity.UserAccountMapper;
+import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -17,7 +29,6 @@ import java.util.List;
 @Configuration
 @EnableConfigurationProperties(CorsProperties.class)
 public class SecurityConfig {
-
     @Bean
     CookieBearerTokenResolver bearerTokenResolver() {
         return new CookieBearerTokenResolver();
@@ -45,9 +56,11 @@ public class SecurityConfig {
             HttpSecurity http,
             CookieBearerTokenResolver bearerTokenResolver,
             SecurityErrorWriter securityErrorWriter,
+            UserAccountMapper accounts,
             CorsConfigurationSource corsConfigurationSource
     ) throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        var adminRoutes = PathPatternRequestMatcher.withDefaults().matcher("/api/v1/admin/**");
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -74,17 +87,55 @@ public class SecurityConfig {
                                 "/actuator/health/readiness", "/error", "/doc.html",
                                 "/webjars/**", "/swagger-resources/**", "/v3/api-docs/**"
                         ).permitAll()
+                        .requestMatchers(adminRoutes).access((authentication, context) ->
+                                new AuthorizationDecision(authentication.get().getPrincipal() instanceof Jwt jwt
+                                        && accounts.isActiveAdmin(jwt.getSubject())))
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(securityErrorWriter)
-                        .accessDeniedHandler(securityErrorWriter)
+                        .accessDeniedHandler((request, response, exception) -> {
+                            // CSRF runs before bearer authentication. Preserve 401 for anonymous protected writes.
+                            if (exception instanceof CsrfException
+                                    && adminRoutes.matches(request)) {
+                                try {
+                                    if (bearerTokenResolver.resolve(request) == null) {
+                                        securityErrorWriter.commence(request, response,
+                                                new AuthenticationCredentialsNotFoundException("Authentication is required"));
+                                        return;
+                                    }
+                                } catch (OAuth2AuthenticationException invalidCredentials) {
+                                    securityErrorWriter.commence(request, response, invalidCredentials);
+                                    return;
+                                }
+                            }
+                            securityErrorWriter.handle(request, response, exception);
+                        })
                 )
+                .addFilterAfter(cookieWriteCsrfFilter(adminRoutes,
+                        csrfRepository, securityErrorWriter), BearerTokenAuthenticationFilter.class)
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .bearerTokenResolver(bearerTokenResolver)
                         .jwt(jwt -> { })
                         .authenticationEntryPoint(securityErrorWriter)
                 );
         return http.build();
+    }
+
+    private static Filter cookieWriteCsrfFilter(RequestMatcher protectedWrites, CookieCsrfTokenRepository repository,
+                                          SecurityErrorWriter errors) {
+        // Resource Server exempts bearer requests from its default CSRF filter, including cookie JWTs.
+        // Require the same CSRF cookie/header pair after bearer authentication, before session bookkeeping.
+        CsrfFilter csrf = new CsrfFilter(repository);
+        csrf.setBeanName("cookieWriteCsrfFilter");
+        csrf.setAccessDeniedHandler(errors);
+        return (request, response, chain) -> {
+            HttpServletRequest http = (HttpServletRequest) request;
+            if (protectedWrites.matches(http) && CsrfFilter.DEFAULT_CSRF_MATCHER.matches(http)) {
+                csrf.doFilter(request, response, chain);
+            } else {
+                chain.doFilter(request, response);
+            }
+        };
     }
 }
