@@ -63,6 +63,15 @@ class OpenApiContractTest {
     }
 
     @Test
+    void wechatEntryOperationsDoNotAdvertiseBearerAuthentication() throws Exception {
+        JsonNode paths = loadDocument().path("paths");
+        for (String entry : Set.of("login", "bind", "refresh")) {
+            var security = paths.path("/api/v1/auth/wechat/" + entry).path("post").path("security");
+            assertThat(security.isArray() && security.isEmpty()).as(entry).isTrue();
+        }
+    }
+
+    @Test
     void schemaFieldShapesMatchTheCommittedBaseline() throws Exception {
         JsonNode document = loadDocument();
         Map<String, SchemaShape> actual = readSchemaShapes(document);

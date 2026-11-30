@@ -45,6 +45,10 @@ public class SecurityErrorWriter implements AuthenticationEntryPoint, AccessDeni
         }
     }
 
+    void profileRequired(HttpServletResponse response) throws IOException {
+        write(response, HttpServletResponse.SC_CONFLICT, "PROFILE_REQUIRED", "Complete your profile before using this feature");
+    }
+
     private void write(HttpServletResponse response, int status, String code, String message) throws IOException {
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

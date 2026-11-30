@@ -37,6 +37,10 @@ public class AuthenticationService {
 
     @Transactional
     public AuthSession login(String email, String password) {
+        return issueSession(verifyCredentials(email, password));
+    }
+
+    public RegisteredAccount verifyCredentials(String email, String password) {
         try {
             AccountRegistrationService.validatePassword(password);
         } catch (InvalidCredentialInputException exception) {
@@ -56,7 +60,7 @@ public class AuthenticationService {
         if (!passwordMatches || account == null || account.status() != AccountStatus.ACTIVE) {
             throw new InvalidCredentialsException();
         }
-        return issueSession(toRegisteredAccount(account));
+        return toRegisteredAccount(account);
     }
 
     @Transactional(noRollbackFor = RefreshTokenReuseException.class)

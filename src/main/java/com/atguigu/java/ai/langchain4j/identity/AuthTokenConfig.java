@@ -1,5 +1,7 @@
 package com.atguigu.java.ai.langchain4j.identity;
 
+import com.atguigu.java.ai.langchain4j.identity.wechat.WechatAuthMapper;
+import com.atguigu.java.ai.langchain4j.identity.wechat.WechatSessionService;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,6 +23,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.time.Clock;
 
 @Configuration
 @EnableConfigurationProperties(AuthProperties.class)
@@ -46,7 +49,7 @@ public class AuthTokenConfig {
 
     @Bean
     JwtDecoder jwtDecoder(SecretKey secretKey, AuthProperties properties,
-                          UserAccountMapper userAccountMapper) {
+                          UserAccountMapper userAccountMapper, WechatAuthMapper wechat, Clock clock) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
@@ -59,8 +62,27 @@ public class AuthTokenConfig {
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(properties.issuer()),
                 accessTokenValidator,
-                new AccountStatusTokenValidator(userAccountMapper)
+                new AccountStatusTokenValidator(userAccountMapper),
+                jwt -> validateWechatSession(jwt, wechat, clock)
         ));
         return decoder;
+    }
+
+    private static OAuth2TokenValidatorResult validateWechatSession(Jwt jwt, WechatAuthMapper mapper,
+                                                                     Clock clock) {
+        if (!WechatSessionService.CLIENT.equals(jwt.getClaimAsString(WechatSessionService.CLIENT_CLAIM))) {
+            return OAuth2TokenValidatorResult.success();
+        }
+        String sid = jwt.getClaimAsString(WechatSessionService.SESSION_CLAIM);
+        try {
+            var now = clock.instant();
+            if (sid != null && jwt.getSubject() != null && jwt.getExpiresAt() != null
+                    && jwt.getExpiresAt().isAfter(now) && mapper.isActiveSession(sid, jwt.getSubject(), now)) {
+                return OAuth2TokenValidatorResult.success();
+            }
+        } catch (RuntimeException ignored) {
+            // Do not accept an unverified session when the store is unavailable.
+        }
+        return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token", "WeChat session is not active", null));
     }
 }

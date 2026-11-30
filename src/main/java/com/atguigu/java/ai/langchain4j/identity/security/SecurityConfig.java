@@ -1,6 +1,7 @@
 package com.atguigu.java.ai.langchain4j.identity.security;
 
 import com.atguigu.java.ai.langchain4j.identity.UserAccountMapper;
+import com.atguigu.java.ai.langchain4j.identity.wechat.WechatSessionService;
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.annotation.Bean;
@@ -69,6 +70,7 @@ public class SecurityConfig {
             CookieBearerTokenResolver bearerTokenResolver,
             SecurityErrorWriter securityErrorWriter,
             UserAccountMapper accounts,
+            WechatSessionService wechatSessions,
             CorsConfigurationSource corsConfigurationSource
     ) throws Exception {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -84,7 +86,9 @@ public class SecurityConfig {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .csrf(csrf -> csrf.csrfTokenRepository(csrfRepository))
+                .csrf(csrf -> csrf.csrfTokenRepository(csrfRepository)
+                        .ignoringRequestMatchers(request -> WechatChannelFilter.PUBLIC_ENTRY.matches(request)
+                                && !WechatChannelFilter.hasWebAuthCookie(request)))
                 .headers(headers -> headers
                         .contentSecurityPolicy(csp -> csp
                                 .policyDirectives("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'"))
@@ -95,6 +99,7 @@ public class SecurityConfig {
                                 .includeSubDomains(true))
                 )
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers(WechatChannelFilter.PUBLIC_ENTRY).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/auth/register",
@@ -135,6 +140,7 @@ public class SecurityConfig {
                 .addFilterAfter(cookieWriteCsrfFilter(request -> adminRoutes.matches(request)
                         || mealWrites.matches(request) && CookieBearerTokenResolver.hasAccessCookie(request),
                         csrfRepository, securityErrorWriter), BearerTokenAuthenticationFilter.class)
+                .addFilterAfter(new WechatChannelFilter(wechatSessions, securityErrorWriter), BearerTokenAuthenticationFilter.class)
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .bearerTokenResolver(bearerTokenResolver)
                         .jwt(jwt -> { })

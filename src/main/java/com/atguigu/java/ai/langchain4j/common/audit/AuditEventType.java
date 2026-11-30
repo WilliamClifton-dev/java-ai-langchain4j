@@ -14,5 +14,6 @@ public enum AuditEventType {
     FOOD_CREATED,
     FOOD_UPDATED,
     FOOD_ENABLED,
+    WECHAT_AUTH,
     FOOD_DISABLED
 }

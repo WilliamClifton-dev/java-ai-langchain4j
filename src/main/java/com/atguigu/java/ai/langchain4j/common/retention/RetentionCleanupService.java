@@ -44,9 +44,10 @@ public class RetentionCleanupService {
     public RetentionCleanupResult purgeExpiredData() {
         Instant now = clock.instant();
         int tokens = purgeBatches(() -> mapper.deleteExpiredRefreshTokens(now.minus(refreshTokenGrace)));
+        int wechatSessions = purgeBatches(() -> mapper.deleteExpiredWechatSessions(now.minus(refreshTokenGrace)));
         int audits = purgeBatches(() -> mapper.deleteExpiredAuditEvents(now.minus(auditRetention)));
         int conversations = purgeBatches(() -> mapper.deleteInactiveConversations(now.minus(conversationRetention)));
-        return new RetentionCleanupResult(tokens, audits, conversations, now);
+        return new RetentionCleanupResult(tokens, audits, conversations, now, wechatSessions);
     }
 
     private int purgeBatches(IntSupplier delete) {
@@ -63,6 +64,7 @@ public class RetentionCleanupService {
             int refreshTokensDeleted,
             int auditEventsDeleted,
             int conversationsDeleted,
-            Instant completedAt) {
+            Instant completedAt,
+            int wechatSessionsDeleted) {
     }
 }

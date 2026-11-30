@@ -13,6 +13,9 @@ public interface RetentionMapper {
     @Delete("DELETE FROM refresh_token WHERE expires_at < #{cutoff} LIMIT " + BATCH_SIZE)
     int deleteExpiredRefreshTokens(Instant cutoff);
 
+    @Delete("DELETE FROM wechat_session WHERE expires_at < #{cutoff} LIMIT " + BATCH_SIZE)
+    int deleteExpiredWechatSessions(Instant cutoff);
+
     @Delete("DELETE FROM audit_event WHERE event_time < #{cutoff} LIMIT " + BATCH_SIZE)
     int deleteExpiredAuditEvents(Instant cutoff);
 

@@ -25,6 +25,7 @@ class RetentionCleanupServiceTest {
         Instant auditCutoff = now.minus(Duration.ofDays(180));
         Instant conversationCutoff = now.minus(Duration.ofDays(90));
         when(mapper.deleteExpiredRefreshTokens(tokenCutoff)).thenReturn(3);
+        when(mapper.deleteExpiredWechatSessions(tokenCutoff)).thenReturn(5);
         when(mapper.deleteExpiredAuditEvents(auditCutoff)).thenReturn(4);
         when(mapper.deleteInactiveConversations(conversationCutoff)).thenReturn(2);
         RetentionCleanupService service = new RetentionCleanupService(
@@ -34,6 +35,7 @@ class RetentionCleanupServiceTest {
         RetentionCleanupService.RetentionCleanupResult result = service.purgeExpiredData();
 
         assertThat(result.refreshTokensDeleted()).isEqualTo(3);
+        assertThat(result.wechatSessionsDeleted()).isEqualTo(5);
         assertThat(result.auditEventsDeleted()).isEqualTo(4);
         assertThat(result.conversationsDeleted()).isEqualTo(2);
         assertThat(result.completedAt()).isEqualTo(now);
@@ -55,7 +57,7 @@ class RetentionCleanupServiceTest {
         assertThat(result.refreshTokensDeleted()).isEqualTo(502);
         assertThat(result.auditEventsDeleted()).isEqualTo(1001);
         assertThat(result.conversationsDeleted()).isEqualTo(1503);
-        assertThat(transactions.commits).isEqualTo(9);
+        assertThat(transactions.commits).isEqualTo(10);
     }
 
     private static final class RecordingTransactions extends AbstractPlatformTransactionManager {
