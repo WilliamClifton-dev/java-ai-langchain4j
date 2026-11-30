@@ -1,0 +1,37 @@
+<view class="shell" wx:if="{{ready}}">
+  <text class="kicker">HBTI Coach · 每日记录</text>
+  <text class="title">{{title ? '记录' + title : '每日记录'}}</text>
+  <text class="hint" wx:if="{{timeZone}}">按资料时区 {{timeZone}} 记录</text>
+  <text class="notice" wx:if="{{loading}}">正在读取可选日期…</text>
+  <view class="panel" wx:if="{{today || pending}}">
+    <block wx:if="{{pending}}">
+      <text class="section-title">上次提交 · {{date}}</text>
+      <view class="macro-grid">
+        <block wx:for="{{fields}}" wx:key="key">
+          <view wx:if="{{draft[item.key] != null}}"><text>{{item.label}}</text><text class="figure">{{draft[item.key]}} {{item.unit}}</text></view>
+        </block>
+      </view>
+    </block>
+    <block wx:else>
+      <text class="field-label">日期</text>
+      <picker mode="date" value="{{date || today}}" start="{{firstDate}}" end="{{today}}" disabled="{{busy || done}}" bindchange="changeDate" aria-label="记录日期">
+        <view class="field picker-field">{{date || '请选择日期'}} ▾</view>
+      </picker>
+      <text class="hint" wx:if="{{checking}}">正在检查所选日期…</text>
+      <text class="notice" wx:if="{{blocked}}">{{blocked}}可切换到其他日期。</text>
+    </block>
+    <form wx:if="{{pending || dateAvailable}}" bindsubmit="save">
+      <block wx:if="{{!pending}}">
+        <text class="hint">{{manual ? '四项均须填写。同一天只能选择逐餐记录或全天手动汇总。' : '至少填写一项；留空的项目不会记录。'}}</text>
+        <view wx:for="{{fields}}" wx:key="key">
+          <text class="field-label">{{item.label}}（{{item.unit}}）</text>
+          <input class="field" type="{{item.integer ? 'number' : 'digit'}}" aria-label="{{item.label}}（{{item.unit}}）" data-field="{{item.key}}" value="{{draft[item.key] || ''}}" disabled="{{busy || done}}" bindinput="inputValue" placeholder="{{item.min}}–{{item.max}}{{item.integer ? ' 的整数' : ''}}" />
+        </view>
+      </block>
+      <button class="action primary" form-type="submit" disabled="{{busy || done}}" loading="{{busy}}">{{pending ? '重试原提交' : '保存记录'}}</button>
+    </form>
+  </view>
+  <text class="error" wx:if="{{error}}" aria-role="alert">{{error}}</text>
+  <button wx:if="{{error && title && !loading && !pending && (!today || (date && !checking && !dateAvailable && !blocked))}}" class="action secondary" bindtap="loadDates" disabled="{{busy}}">重新加载</button>
+  <button class="action secondary" bindtap="back" disabled="{{busy}}">返回</button>
+</view>

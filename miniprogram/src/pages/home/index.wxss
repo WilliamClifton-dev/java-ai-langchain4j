@@ -1,0 +1,2 @@
+.training-row { border-top: 1rpx solid #d5e2d7; margin-top: 16rpx; padding: 14rpx 0 0; }
+.training-row .hint { margin: 2rpx 0 0; }

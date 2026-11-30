@@ -1,0 +1,63 @@
+<view class="shell" wx:if="{{ready}}">
+  <text class="kicker">HBTI Coach · 个人档案</text>
+  <text class="title">{{initializing ? '完善你的档案' : '个人档案'}}</text>
+  <text class="summary">资料用于计算营养目标和确定记录归属日期。请填写真实数据。</text>
+  <view class="panel" wx:if="{{profileLoading || profileReadError}}">
+    <text wx:if="{{profileLoading}}" class="hint" aria-role="status">正在读取个人档案…</text>
+    <block wx:elif="{{profileReadError}}">
+      <text class="error" aria-role="alert">{{profileReadError}}</text>
+      <button class="action secondary" bindtap="loadProfile">重新读取档案</button>
+    </block>
+  </view>
+  <view class="panel" wx:if="{{formReady}}">
+    <label class="field-label" for="birth">出生日期</label>
+    <picker id="birth" mode="date" value="{{draft.dateOfBirth || lastBirthDate}}" end="{{lastBirthDate}}" bindchange="changeBirth" disabled="{{busy || saved || screeningBusy}}"><view class="field picker-field">{{draft.dateOfBirth || '选择出生日期'}}</view></picker>
+    <label class="field-label" for="sex">用于计算的性别</label>
+    <picker id="sex" range="{{sexLabels}}" value="{{sexIndex}}" data-field="sex" bindchange="changeChoice" disabled="{{busy || saved || screeningBusy}}"><view class="field picker-field">{{sexLabels[sexIndex]}}</view></picker>
+    <label class="field-label" for="height">身高（cm）</label>
+    <input id="height" class="field" type="digit" value="{{draft.heightCm}}" data-field="heightCm" placeholder="请输入身高" bindinput="inputMeasure" disabled="{{busy || saved || screeningBusy}}" />
+    <label class="field-label" for="currentWeight">当前体重（kg）</label>
+    <input id="currentWeight" class="field" type="digit" value="{{draft.currentWeightKg}}" data-field="currentWeightKg" placeholder="请输入当前体重" bindinput="inputMeasure" disabled="{{busy || saved || screeningBusy}}" />
+    <label class="field-label" for="targetWeight">目标体重（kg）</label>
+    <input id="targetWeight" class="field" type="digit" value="{{draft.targetWeightKg}}" data-field="targetWeightKg" placeholder="请输入目标体重" bindinput="inputMeasure" disabled="{{busy || saved || screeningBusy}}" />
+    <label class="field-label" for="activity">活动水平</label>
+    <picker id="activity" range="{{activityLabels}}" value="{{activityIndex}}" data-field="activity" bindchange="changeChoice" disabled="{{busy || saved || screeningBusy}}"><view class="field picker-field">{{activityLabels[activityIndex]}}</view></picker>
+    <label class="field-label" for="zone">资料时区</label>
+    <picker id="zone" range="{{zones}}" value="{{zoneIndex}}" data-field="zone" bindchange="changeChoice" disabled="{{busy || saved || screeningBusy}}"><view class="field picker-field">{{draft.timeZone}}</view></picker>
+    <text wx:if="{{error}}" class="error" aria-role="alert">{{error}}</text>
+    <text wx:if="{{notice}}" class="notice" aria-role="status">{{notice}}</text>
+    <button class="action primary" loading="{{busy}}" disabled="{{busy || screeningBusy}}" bindtap="submit">{{saved ? '重试同步' : '保存档案'}}</button>
+  </view>
+  <view class="panel" wx:if="{{!initializing}}">
+    <text class="section-title">健康风险筛查</text>
+    <text wx:if="{{screeningLoading}}" class="hint" aria-role="status">正在读取筛查结果…</text>
+    <text wx:if="{{screeningReadError}}" class="error" aria-role="alert">{{screeningReadError}}</text>
+    <view wx:if="{{screening}}">
+      <text class="figure">{{screening.statusLabel}}</text>
+      <text class="hint">自动计划：{{screening.automaticPlanningAllowed ? '可用' : '不可用'}}</text>
+      <text wx:if="{{screening.reasons.length}}" class="field-label">筛查原因</text>
+      <text wx:for="{{screening.reasons}}" wx:key="*this" class="hint">{{item}}</text>
+      <text class="hint">{{screening.guidance}}</text>
+      <text class="hint">第 {{screening.version}} 版 · {{screening.createdAt}}</text>
+    </view>
+    <text wx:elif="{{screeningLoaded && !screeningLoading && !screeningReadError}}" class="hint">尚未提交健康风险筛查。</text>
+    <block wx:if="{{formReady && screeningLoaded && !screeningReadError}}">
+      <text class="hint">请根据当前情况逐项作答。筛查使用已保存的档案，结果用于确定自动计划是否可用，不作为诊断。</text>
+      <view wx:for="{{screeningQuestions}}" wx:key="key" class="item-row">
+        <text class="field-label">{{index + 1}}. {{item.label}}</text>
+        <radio-group class="inline" data-key="{{item.key}}" bindchange="changeAnswer" aria-label="{{item.label}}">
+          <label class="choice"><radio value="yes" checked="{{answers[item.key] === true}}" disabled="{{screeningBusy || screeningLoading || screeningUnconfirmed || busy || saved}}" color="#185c3e"/>是</label>
+          <label class="choice"><radio value="no" checked="{{answers[item.key] === false}}" disabled="{{screeningBusy || screeningLoading || screeningUnconfirmed || busy || saved}}" color="#185c3e"/>否</label>
+        </radio-group>
+      </view>
+      <button class="action primary" loading="{{screeningBusy}}" disabled="{{screeningBusy || screeningLoading || screeningUnconfirmed || busy || saved}}"
+        bindtap="submitScreening">{{screening ? '更新筛查' : '提交筛查'}}</button>
+    </block>
+    <text wx:if="{{screeningWriteError}}" class="error" aria-role="alert">{{screeningWriteError}}</text>
+    <text wx:if="{{screeningNotice}}" class="notice" aria-role="status">{{screeningNotice}}</text>
+    <button wx:if="{{screeningReadError || screeningUnconfirmed}}" class="action secondary"
+      loading="{{screeningLoading}}" disabled="{{screeningLoading}}" bindtap="loadScreening">刷新筛查结果</button>
+  </view>
+  <button class="action secondary" bindtap="logout">退出登录</button>
+</view>
+

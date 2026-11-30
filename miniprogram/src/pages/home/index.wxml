@@ -1,0 +1,94 @@
+<view class="shell" wx:if="{{ready}}">
+  <text class="kicker">HBTI Coach · 每日记录</text>
+  <text class="title">我的每日记录</text>
+  <button class="action secondary" bindtap="openProfile">个人档案与健康风险筛查</button>
+  <button class="action secondary" bindtap="openReview">每周复盘</button>
+  <view class="panel">
+    <text class="section-title">当前生效方案</text>
+    <text wx:if="{{planState === 'loading'}}" class="hint">正在读取当前方案…</text>
+    <text wx:elif="{{planState === 'empty'}}" class="hint">暂无生效方案。你可以在网页端启用体重管理方案，再返回查看。</text>
+    <block wx:elif="{{planState === 'error'}}">
+      <text class="error" aria-role="alert">{{planError}}</text>
+      <button class="action secondary" bindtap="loadPlan">重新读取方案</button>
+    </block>
+    <block wx:elif="{{plan}}">
+      <text class="figure">{{plan.goalLabel}}</text>
+      <text class="hint">每日热量目标 {{plan.energyMinKcalPerDay}} 至 {{plan.energyMaxKcalPerDay}} kcal</text>
+      <text class="hint">每周体重变化目标 {{plan.weeklyWeightChangeMinPercent}}% 至 {{plan.weeklyWeightChangeMaxPercent}}%</text>
+      <view class="macro-grid">
+        <view><text>BMI</text><text class="figure">{{plan.bmi}}</text></view>
+        <view><text>基础代谢估算</text><text class="figure">{{plan.bmrKcalPerDay}} kcal/天</text></view>
+        <view><text>每日总消耗估算</text><text class="figure">{{plan.tdeeKcalPerDay}} kcal/天</text></view>
+      </view>
+      <text class="hint">{{plan.guidance}}</text>
+    </block>
+  </view>
+  <view class="date-bar" wx:if="{{today}}">
+    <picker mode="date" value="{{date || today}}" start="{{firstDate}}" end="{{today}}" bindchange="changeDate"><view class="choice">{{date || '选择日期'}} ▾</view></picker>
+    <button wx:if="{{date !== today}}" class="compact secondary" bindtap="goToday">回到今天</button>
+  </view>
+  <text class="hint" wx:if="{{timeZone}}">按资料时区 {{timeZone}} 记录</text>
+  <text wx:if="{{notice && noticeError}}" class="error" aria-role="alert">{{notice}}</text>
+  <text wx:elif="{{notice}}" class="notice">{{notice}}</text>
+  <text wx:if="{{loading}}" class="notice">正在读取当日饮食记录…</text>
+  <view wx:if="{{error}}" class="panel"><text class="error" aria-role="alert">{{error}}</text><button class="action secondary" bindtap="retry">重新加载</button></view>
+  <view class="panel" wx:if="{{day || manualPending}}">
+    <text class="section-title">当日营养</text>
+    <block wx:if="{{day}}">
+      <text class="hint" wx:if="{{day.nutritionSource === 'NONE'}}">未记录 · NONE</text>
+      <text class="hint" wx:elif="{{day.nutritionSource === 'MANUAL'}}">全天手动汇总 · MANUAL</text>
+      <text class="hint" wx:else>逐餐汇总 · MEALS（仅包含已记餐次）</text>
+      <view class="macro-grid" wx:if="{{day.nutrition}}">
+        <view><text>热量</text><text class="figure">{{day.nutrition.energyKcal}} kcal</text></view>
+        <view><text>蛋白质</text><text class="figure">{{day.nutrition.proteinG}} g</text></view>
+        <view><text>碳水</text><text class="figure">{{day.nutrition.carbohydrateG}} g</text></view>
+        <view><text>脂肪</text><text class="figure">{{day.nutrition.fatG}} g</text></view>
+      </view>
+      <text class="hint" wx:if="{{day.mealTotals}}">纤维：{{day.mealTotals.fiberG == null ? '未知' : day.mealTotals.fiberG + ' g'}} · 钠：{{day.mealTotals.sodiumMg == null ? '未知' : day.mealTotals.sodiumMg + ' mg'}}</text>
+    </block>
+    <button wx:if="{{manualPending}}" class="action secondary" data-kind="manual" bindtap="openDaily">重试上次全天营养提交</button>
+    <button wx:elif="{{day && day.nutritionSource === 'NONE'}}" class="action secondary" data-kind="manual" bindtap="openDaily">记全天手动营养</button>
+  </view>
+  <block wx:if="{{day}}">
+    <view class="panel">
+      <text class="section-title">餐次</text>
+      <text wx:if="{{day.nutritionSource === 'MANUAL'}}" class="notice">该日已有全天汇总，不能添加逐餐记录。可切换至其他日期。</text>
+      <text wx:elif="{{!meals.length}}" class="hint">该日还没有餐次。</text>
+      <button wx:for="{{meals}}" wx:key="id" class="record secondary" data-id="{{item.id}}" bindtap="openMeal">
+        <text class="figure">{{item.title}} · {{item.time}}</text><text class="hint">{{item.count}} 项 · {{item.energy}} kcal · 查看或编辑</text>
+      </button>
+      <button wx:if="{{day.nutritionSource !== 'MANUAL'}}" class="action primary" bindtap="openMeal">记一餐</button>
+    </view>
+  </block>
+  <text wx:if="{{summaryLoading}}" class="notice">正在读取当日身体指标和训练…</text>
+  <view wx:if="{{summaryError}}" class="panel">
+    <text class="error" aria-role="alert">{{summaryError}}</text>
+    <button class="action secondary" bindtap="retry">重新加载</button>
+  </view>
+  <view class="panel" wx:if="{{summaryReady || metricsPending}}">
+    <text class="section-title">当日身体指标</text>
+    <block wx:if="{{metricRows}}">
+      <view class="macro-grid">
+        <view wx:for="{{metricRows}}" wx:key="key"><text>{{item.label}}</text><text class="figure">{{item.value}} {{item.unit}}</text></view>
+      </view>
+      <text class="hint">该日已记录身体指标，不可重复录入或覆盖。</text>
+    </block>
+    <text wx:elif="{{summaryReady}}" class="hint">该日还没有身体指标。</text>
+    <button wx:if="{{metricsPending}}" class="action secondary" data-kind="metrics" bindtap="openDaily">重试上次身体指标提交</button>
+    <button wx:elif="{{summaryReady && !metricRows}}" class="action primary" data-kind="metrics" bindtap="openDaily">记身体指标</button>
+  </view>
+  <view class="panel">
+    <text class="section-title">当日训练</text>
+    <block wx:if="{{trainingMinutes !== null}}">
+      <text class="figure">总时长：{{trainingMinutes}} 分钟</text>
+      <text wx:if="{{!trainingRows.length}}" class="hint">该日还没有训练记录。</text>
+      <view class="training-row" wx:for="{{trainingRows}}" wx:key="id">
+        <text class="figure">{{item.title}}</text>
+        <text class="hint">{{item.durationMinutes}} 分钟 · 强度：{{item.intensity}}</text>
+      </view>
+    </block>
+    <text wx:if="{{trainingPending}}" class="hint">有一笔训练提交尚未确认。</text>
+    <button class="action primary" bindtap="openTraining">{{trainingPending ? '重试上次训练提交' : '记一笔训练'}}</button>
+  </view>
+  <button class="action secondary" bindtap="logout">退出登录</button>
+</view>

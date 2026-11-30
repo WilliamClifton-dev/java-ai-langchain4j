@@ -1,0 +1,39 @@
+{
+  "description": "HBTI Coach 原生微信小程序",
+  "projectname": "hbti-coach-miniprogram",
+  "appid": "touristappid",
+  "miniprogramRoot": "src/",
+  "compileType": "miniprogram",
+  "libVersion": "3.2.2",
+  "setting": {
+    "urlCheck": true,
+    "useCompilerPlugins": [
+      "typescript"
+    ],
+    "es6": false,
+    "postcss": false,
+    "compileWorklet": false,
+    "minified": false,
+    "uglifyFileName": false,
+    "uploadWithSourceMap": true,
+    "enhance": false,
+    "packNpmManually": false,
+    "packNpmRelationList": [],
+    "minifyWXSS": true,
+    "minifyWXML": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "condition": false,
+    "babelSetting": {
+      "ignore": [],
+      "disablePlugins": [],
+      "outputPath": ""
+    }
+  },
+  "simulatorPluginLibVersion": {},
+  "packOptions": {
+    "ignore": [],
+    "include": []
+  },
+  "editorSetting": {}
+}

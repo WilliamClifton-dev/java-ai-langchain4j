@@ -1,0 +1,52 @@
+<view class="shell" wx:if="{{ready}}">
+  <text class="kicker">HBTI Coach · {{date}}</text>
+  <text class="title">{{id ? '查看或编辑餐次' : '记一餐'}}</text>
+  <text wx:if="{{loading}}" class="notice">正在加载当日记录…</text>
+  <text wx:if="{{error}}" class="error" aria-role="alert">{{error}}</text>
+  <text wx:if="{{notice}}" class="notice">{{notice}}</text>
+  <button wx:if="{{blocked && !loading && !busy && date}}" class="action secondary" bindtap="loadLatest">重新加载最新记录（放弃当前草稿）</button>
+  <block wx:if="{{!blocked && !pending && !done}}">
+    <view class="panel">
+      <text class="section-title">餐次信息</text>
+      <label class="field-label">餐次类型</label>
+      <picker range="{{mealTypes}}" range-key="label" value="{{typeIndex}}" disabled="{{busy}}" bindchange="changeType"><view class="field picker-field">{{mealTypes[typeIndex].label}}</view></picker>
+      <label class="field-label">用餐时间（可选）</label>
+      <picker mode="time" value="{{timePickerValue}}" disabled="{{busy}}" bindchange="changeTime"><view class="field picker-field">{{localTime || '未指定时间'}}</view></picker>
+      <button wx:if="{{localTime}}" class="compact secondary" bindtap="clearTime" disabled="{{busy}}">清除时间</button>
+      <text class="section-title">已选食品 · {{rows.length}} 项</text>
+      <text class="hint" wx:if="{{!rows.length}}">至少添加一项食品才能保存餐次。</text>
+      <view class="item-row" wx:for="{{rows}}" wx:key="key">
+        <text class="field-label">{{item.name}} · 份量（{{item.unitText}}）</text>
+        <view class="inline">
+          <input class="field amount" type="digit" value="{{item.amount}}" data-key="{{item.key}}" bindinput="inputRow" disabled="{{busy}}" aria-label="份量" />
+          <button class="compact secondary" data-key="{{item.key}}" bindtap="removeRow" disabled="{{busy}}">移除</button>
+        </view>
+      </view>
+    </view>
+    <view class="panel">
+      <text class="section-title">食品目录</text>
+      <input class="field" value="{{keyword}}" maxlength="160" placeholder="按名称或关键词搜索" bindinput="inputKeyword" disabled="{{busy}}" aria-label="食品搜索" />
+      <button wx:if="{{search.phase === 'idle'}}" class="action secondary" bindtap="browseFoods" disabled="{{busy}}">浏览食品目录</button>
+      <button wx:for="{{search.items}}" wx:key="id" class="record secondary" data-id="{{item.id}}" bindtap="chooseFood" disabled="{{busy}}"><text>{{item.name}}</text><text wx:if="{{item.brand}}" class="hint">{{item.brand}}</text></button>
+      <text wx:if="{{search.phase === 'loading'}}" class="hint">正在搜索…</text>
+      <text wx:if="{{search.phase === 'ready' && !search.items.length}}" class="hint">没有符合条件的食品，换个关键词再试。</text>
+      <button wx:if="{{search.phase === 'ready' && search.more}}" class="action secondary" bindtap="moreFoods" disabled="{{busy}}">加载更多</button>
+      <view wx:if="{{search.phase === 'error'}}"><text class="error">{{search.error}}</text><button class="action secondary" bindtap="retryFoods" disabled="{{busy}}">重试搜索</button></view>
+      <text wx:if="{{detailLoading}}" class="hint">正在读取食品详情…</text>
+      <view wx:if="{{selected}}" class="selected-food">
+        <text class="field-label">{{selected.name}}</text>
+        <text class="hint">每 {{selected.basisQuantity}} {{selected.unitText}}：{{selected.caloriesKcal}} kcal · 蛋白质 {{selected.proteinG}} g · 碳水 {{selected.carbohydrateG}} g · 脂肪 {{selected.fatG}} g</text>
+        <text class="hint">纤维：{{selected.fiberText}} · 钠：{{selected.sodiumText}}</text>
+        <label class="field-label">份量（{{selected.unitText}}）</label>
+        <input class="field" type="digit" value="{{amount}}" placeholder="输入份量，最多三位小数" bindinput="inputAmount" disabled="{{busy}}" />
+        <button class="action secondary" bindtap="addFood" disabled="{{busy}}">加入本餐</button>
+      </view>
+      <text wx:if="{{foodError}}" class="error" aria-role="alert">{{foodError}}</text>
+    </view>
+  </block>
+  <button wx:if="{{!blocked && !done}}" class="action primary" bindtap="save" loading="{{busy}}" disabled="{{busy}}">{{pending ? '重试原提交' : '保存餐次'}}</button>
+  <button wx:if="{{id && !blocked && !done}}" class="action danger" bindtap="confirmDelete" disabled="{{busy}}">删除整餐</button>
+  <button class="action secondary" bindtap="back">返回首页</button>
+</view>
+
+

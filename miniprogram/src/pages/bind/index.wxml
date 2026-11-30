@@ -1,0 +1,17 @@
+<view class="shell">
+  <text class="kicker">HBTI COACH · 账号绑定</text>
+  <text class="title">绑定已有 Web 账号</text>
+  <text class="summary">输入原账号邮箱与密码。绑定成功后可使用微信登录，原档案和历史记录不变。</text>
+  <view class="panel">
+    <form wx:if="{{showForm}}" bindsubmit="submit">
+      <label class="field-label" for="email">Web 账号邮箱</label>
+      <input class="field" name="email" id="email" type="text" maxlength="254" placeholder="请输入邮箱" />
+      <label class="field-label" for="password">原 Web 账号密码</label>
+      <input class="field" name="password" id="password" type="text" password maxlength="128" placeholder="请输入密码" />
+      <button class="action primary" form-type="submit" disabled="{{pending}}">绑定并登录</button>
+    </form>
+    <button wx:if="{{pending}}" class="action primary" loading="{{pending}}" disabled>正在绑定</button>
+    <text wx:if="{{error}}" class="error" aria-role="alert">{{error}}</text>
+    <button class="action secondary" bindtap="backToLogin" disabled="{{pending}}">返回登录选择</button>
+  </view>
+</view>

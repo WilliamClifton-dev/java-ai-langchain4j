@@ -1,0 +1,54 @@
+<view class="shell" wx:if="{{ready}}">
+  <text class="title">每周复盘</text>
+  <view class="panel">
+    <text class="field-label">窗口结束日期（含当天共 7 天）</text>
+    <text class="hint" wx:if="{{datesLoading}}">正在读取档案时区…</text>
+    <block wx:elif="{{datesError}}">
+      <text class="error" aria-role="alert">{{datesError}}</text>
+      <button class="action secondary" bindtap="loadDates">重新读取档案</button>
+    </block>
+    <block wx:elif="{{windowEnd}}">
+      <picker mode="date" value="{{windowEnd}}" start="{{firstDate}}" end="{{today}}" disabled="{{!!pending}}" bindchange="changeDate">
+        <view class="field picker-field">{{windowEnd}} ▾</view>
+      </picker>
+      <text class="hint">日期按档案时区 {{timeZone}} 计算。</text>
+      <button class="action primary" loading="{{pending === 'generate'}}" disabled="{{!!pending}}" bindtap="generate">生成复盘</button>
+    </block>
+  </view>
+
+  <text class="notice" wx:if="{{pending === 'detail'}}">正在读取复盘详情…</text>
+  <text class="notice" wx:if="{{notice}}">{{notice}}</text>
+  <text class="error" wx:if="{{error}}" aria-role="alert">{{error}}</text>
+  <button class="action secondary" wx:if="{{detailId && error && !review}}" bindtap="showDetail">重新读取详情</button>
+
+  <block wx:if="{{review}}">
+    <view class="panel">
+      <text class="section-title">复盘结果</text>
+      <text class="figure">{{review.windowStart}} 至 {{review.windowEnd}}</text>
+      <text class="hint">第 {{review.versionNo}} 版</text>
+      <view class="macro-grid">
+        <view>
+          <text>体重趋势</text><text class="figure">{{review.trendText}}</text>
+          <text class="hint">体重记录 {{review.weightObservationDays}} 天</text>
+          <text class="hint" wx:if="{{review.averageWeightKg !== null}}">平均体重 {{review.averageWeightKg}} kg</text>
+        </view>
+        <view>
+          <text>营养依从性</text><text class="figure">{{review.adherenceText}}</text>
+          <text class="hint">饮食记录 {{review.nutritionLoggedDays}} 天</text>
+          <text class="hint" wx:if="{{review.nutritionLoggedDays}}">已记录天数中的热量达标率</text>
+        </view>
+      </view>
+      <text class="hint">平均步数 {{review.averageSteps === null ? '暂无记录' : review.averageSteps + ' 步'}} · 记录 {{review.stepsObservedDays}} 天</text>
+      <text class="hint">平均睡眠 {{review.averageSleepMinutes === null ? '暂无记录' : review.averageSleepMinutes + ' 分钟'}} · 记录 {{review.sleepObservedDays}} 天</text>
+      <text class="hint">训练合计 {{review.totalTrainingMinutes}} 分钟 · 记录 {{review.trainingDays}} 天</text>
+    </view>
+    <view class="panel">
+      <text class="section-title">调整建议</text>
+      <text class="figure">{{review.recommendationLabel}}</text>
+      <text class="hint">建议热量调整 {{review.energyDeltaText}}</text>
+      <text class="hint">{{review.reasonText}}</text>
+      <text class="notice">{{review.limitation}}</text>
+      <button class="action secondary" wx:if="{{notice}}" bindtap="showDetail">查看已保存的详情</button>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,11 @@
+{
+  "pages": ["pages/login/index", "pages/bind/index", "pages/home/index", "pages/profile/index", "pages/meal/index", "pages/training/index", "pages/daily/index", "pages/review/index"],
+  "window": {
+    "navigationBarTitleText": "HBTI Coach",
+    "navigationBarBackgroundColor": "#f3f6f1",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f3f6f1"
+  },
+  "sitemapLocation": "sitemap.json"
+}
+

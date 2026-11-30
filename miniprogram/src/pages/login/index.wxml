@@ -1,0 +1,12 @@
+<view class="shell">
+  <text class="kicker">HBTI COACH</text>
+  <text class="title">选择登录方式</text>
+  <text class="summary">用微信继续使用你的健康管理账号。</text>
+  <view class="panel">
+    <text class="hint">已有 Web 账号？请先绑定，再使用微信一键登录。未绑定时一键登录会创建新账号，账号不能合并或换绑。</text>
+    <button class="action primary" bindtap="login" loading="{{pending}}" disabled="{{pending}}">微信一键登录（新用户自动开户）</button>
+    <button class="action secondary" bindtap="chooseBind" disabled="{{pending}}">绑定已有 Web 账号</button>
+    <text wx:if="{{notice}}" class="notice" aria-role="alert">{{notice}}</text>
+    <text wx:if="{{error}}" class="error" aria-role="alert">{{error}}</text>
+  </view>
+</view>
