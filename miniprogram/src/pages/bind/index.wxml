@@ -14,4 +14,5 @@
     <text wx:if="{{error}}" class="error" aria-role="alert">{{error}}</text>
     <button class="action secondary" bindtap="backToLogin" disabled="{{pending}}">返回登录选择</button>
   </view>
+  <button class="action secondary" bindtap="openLegal" disabled="{{pending}}">查看隐私说明与用户协议</button>
 </view>

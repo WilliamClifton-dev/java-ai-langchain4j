@@ -5,13 +5,23 @@ page {
   font-size: 30rpx;
   line-height: 1.55;
 }
-.shell { max-width: 760rpx; box-sizing: border-box; margin: 0 auto; padding: 62rpx 36rpx 80rpx; }
+.shell {
+  max-width: 760rpx;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 62rpx 36rpx 80rpx;
+  padding-bottom: calc(80rpx + env(safe-area-inset-bottom));
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
 .kicker { display: block; margin-bottom: 16rpx; color: #286247; font-size: 24rpx; font-weight: 700; }
 .title { display: block; margin-bottom: 14rpx; font-size: 48rpx; font-weight: 700; line-height: 1.25; }
 .summary, .hint { display: block; color: #435449; }
 .panel { margin-top: 36rpx; padding: 28rpx; border: 1rpx solid #d5e2d7; border-radius: 24rpx; background: #fff; }
 .actions { margin-top: 32rpx; }
 .action { min-height: 92rpx; margin: 16rpx 0 0; padding: 20rpx 18rpx; border-radius: 16rpx; font-size: 29rpx; line-height: 1.35; }
+.action, .compact, .record { box-sizing: border-box; max-width: 100%; white-space: normal; word-break: break-word; }
+.action { width: 100%; }
 .action::after { border: 0; }
 .primary { color: #fff; background: #185c3e; }
 .secondary { color: #174c34; background: #e5efe8; }
@@ -24,7 +34,7 @@ page {
 .error { color: #861f24; background: #fbe9e8; }
 .picker-field { display: flex; align-items: center; }
 .section-title { display: block; font-size: 34rpx; font-weight: 700; margin: 0 0 14rpx; }
-.date-bar, .inline { display: flex; align-items: center; gap: 16rpx; }
+.date-bar, .inline { display: flex; align-items: center; flex-wrap: wrap; gap: 16rpx; }
 .date-bar { margin-top: 24rpx; }
 .choice, .compact { padding: 12rpx 16rpx; border-radius: 12rpx; font-size: 27rpx; line-height: 1.5; }
 .choice { background: #fff; border: 1rpx solid #b8cabc; }
@@ -36,5 +46,12 @@ page {
 .record { width: 100%; text-align: left; margin: 14rpx 0 0; padding: 16rpx 20rpx; border-radius: 14rpx; font-size: 30rpx; line-height: 1.4; }
 .record .hint { margin: 4rpx 0 0; }
 .item-row, .selected-food { border-top: 1rpx solid #d5e2d7; margin-top: 24rpx; padding-top: 20rpx; }
-.amount { flex: 1; min-width: 0; margin: 0; }
+.amount { flex: 1 1 190rpx; min-width: 0; margin: 0; }
 .danger { color: #861f24; background: #fbe9e8; }
+
+@media (max-width: 360px) {
+  .shell { padding-top: 42rpx; padding-left: 24rpx; padding-right: 24rpx; }
+  .panel { padding: 22rpx; }
+  .action { min-height: 44px; }
+  .compact { min-height: 40px; }
+}

@@ -139,11 +139,27 @@ test('Developer Tools project config declares the native pages and runtime asset
   const appRoot = path.join(root, project.miniprogramRoot);
   const app = json(path.join(appRoot, 'app.json'));
   assert.equal(project.compileType, 'miniprogram');
+  assert.equal(project.appid, 'touristappid');
+  assert.equal(project.setting.urlCheck, true);
+  for (const route of [login, bind, profile]) {
+    assert.match(fs.readFileSync(path.join(appRoot, `${route}.wxml`), 'utf8'), /bindtap="openLegal"/);
+  }
   assert.ok(project.setting.useCompilerPlugins.includes('typescript'));
-  assert.deepEqual(app.pages, [login, bind, home, profile, meal, training, daily, review, 'pages/plan/index']);
+  assert.deepEqual(app.pages, [login, bind, home, profile, meal, training, daily, review, 'pages/plan/index', 'pages/hbti/index', 'pages/coach/index', 'pages/legal/index']);
   for (const route of app.pages) {
     json(path.join(appRoot, `${route}.json`));
     for (const extension of ['ts', 'wxml']) assert.ok(fs.existsSync(path.join(appRoot, `${route}.${extension}`)));
   }
 });
 
+
+test('form errors expose only locally authored corrections, never exception diagnostics', () => {
+  const { FormValidationError, formError } = require('../.test-build/ui/form-error.js');
+  const { ApiError } = require('../.test-build/api/contract.js');
+  const local = '请输入体重。';
+  assert.equal(formError(new FormValidationError(local)), local);
+  for (const error of [new TypeError('private diagnostic'), new ApiError('BAD_INPUT', 'private diagnostic'), 'private diagnostic', null]) {
+    assert.match(formError(error), /核对填写内容/);
+    assert.doesNotMatch(formError(error), /private diagnostic/);
+  }
+});

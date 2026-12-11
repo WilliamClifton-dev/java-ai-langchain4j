@@ -10,6 +10,7 @@ interface Scope {
   draftKey?: string;
   activationKey?: string;
   readBeforeTransition?: boolean;
+  openingAssessment?: boolean;
   unsubscribe?: () => void;
 }
 const pages = new WeakMap<object, Scope>();
@@ -17,7 +18,7 @@ const owns = (page: object, scope: Scope) => pages.get(page) === scope && tracki
 let sequence = 0;
 const key = (operation: 'draft' | 'activation') => `mp-plan-${operation}-${Date.now().toString(36)}-${++sequence}-${Math.random().toString(36).slice(2)}`;
 const initialData = () => ({ ready: false, goal: 'LOSS' as Goal, goals: planGoals, limitation: planLimitation,
-  version: null as PlanVersion | null, pending: false, retryDraft: false, openingHome: false, offerProfile: false, needsRestart: false, error: '' });
+  version: null as PlanVersion | null, pending: false, retryDraft: false, openingHome: false, offerProfile: false, offerAssessment: false, needsRestart: false, error: '' });
 
 Page({
   data: initialData(),
@@ -31,7 +32,10 @@ Page({
   onShow() {
     syncAuthRoute();
     const scope = pages.get(this);
-    if (scope && owns(this, scope)) this.setData({ ready: true });
+    if (scope && owns(this, scope)) {
+      scope.openingAssessment = false;
+      this.setData({ ready: true });
+    }
   },
   onUnload() { this.clear(); },
   clear() {
@@ -43,21 +47,21 @@ Page({
     const scope = pages.get(this);
     const goal = event.currentTarget.dataset.goal;
     if (!scope || !owns(this, scope) || !this.data.ready || this.data.pending || this.data.version || scope.draftKey || !isGoal(goal)) return;
-    this.setData({ goal, error: '', offerProfile: false, needsRestart: false });
+    this.setData({ goal, error: '', offerProfile: false, offerAssessment: false, needsRestart: false });
   },
   restart() {
     const scope = pages.get(this);
     if (!scope || !owns(this, scope) || !this.data.ready || this.data.pending || !this.data.needsRestart) return;
     scope.draftKey = scope.activationKey = undefined;
     scope.readBeforeTransition = false;
-    this.setData({ version: null, error: '', retryDraft: false, offerProfile: false, needsRestart: false });
+    this.setData({ version: null, error: '', retryDraft: false, offerProfile: false, offerAssessment: false, needsRestart: false });
   },
   async advance() {
     const scope = pages.get(this);
     let { version } = this.data;
     if (!scope || !owns(this, scope) || !this.data.ready || this.data.pending || this.data.needsRestart || version?.status === 'ACTIVE') return;
     const before = version;
-    this.setData({ pending: true, error: '', offerProfile: false });
+    this.setData({ pending: true, error: '', offerProfile: false, offerAssessment: false });
     try {
       if (!version) {
         scope.draftKey ??= key('draft');
@@ -98,6 +102,20 @@ Page({
     } finally {
       if (owns(this, scope)) this.setData({ pending: false });
     }
+  },
+  openAssessment() {
+    const scope = pages.get(this);
+    if (!scope || !owns(this, scope) || !this.data.offerAssessment || this.data.pending || this.data.openingHome || scope.openingAssessment) return;
+    scope.openingAssessment = true;
+    wx.navigateTo({ url: `/${routes.hbti}`,
+      events: { hbtiReady: () => {
+        if (owns(this, scope)) this.setData({ offerAssessment: false, error: '' });
+      } },
+      fail: () => {
+        if (!owns(this, scope)) return;
+        scope.openingAssessment = false;
+        wx.showToast({ title: '无法打开 HBTI 测评，请重试', icon: 'none' });
+      } });
   },
   openProfile() {
     const scope = pages.get(this);

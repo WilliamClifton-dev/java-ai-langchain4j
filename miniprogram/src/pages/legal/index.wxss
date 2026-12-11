@@ -1,0 +1,2 @@
+.legal-copy .field-label:not(:first-child) { margin-top: 26rpx; }
+.legal-copy .section-title + .field-label { margin-top: 0; }

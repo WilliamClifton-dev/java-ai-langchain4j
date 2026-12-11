@@ -1,3 +1,4 @@
+import { FormValidationError } from '../ui/form-error';
 import { invalidResponse, isRecord } from '../api/contract';
 
 export const screeningQuestions = [
@@ -19,7 +20,7 @@ export function isScreeningKey(value: unknown): value is ScreeningKey {
 export function screeningPayload(draft: ScreeningDraft): ScreeningPayload {
   const answer = (key: ScreeningKey) => {
     const value = draft[key];
-    if (typeof value !== 'boolean') throw new Error('请逐项选择「是」或「否」。');
+    if (typeof value !== 'boolean') throw new FormValidationError('请逐项选择「是」或「否」。');
     return value;
   };
   return { pregnantOrBreastfeeding: answer('pregnantOrBreastfeeding'), eatingDisorderHistory: answer('eatingDisorderHistory'),

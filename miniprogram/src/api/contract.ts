@@ -1,4 +1,8 @@
 export const WECHAT_AUTH = '/api/v1/auth/wechat';
+export const COACH_PATHS = {
+  capabilities: '/api/v1/coach/capabilities',
+  messages: '/api/v1/coach/messages',
+} as const;
 
 export interface SessionIdentity {
   userId: string;

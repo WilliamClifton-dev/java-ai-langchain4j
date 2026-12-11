@@ -1,3 +1,4 @@
+import { formError } from '../../ui/form-error';
 import { ApiError } from '../../api/contract';
 import { routes, syncAuthRoute } from '../../auth/navigation';
 import { session } from '../../auth/runtime';
@@ -117,7 +118,7 @@ Page({
       if (!dates) return;
       this.setData(dates);
       try { attempt = writes.start(editor.owner, dailyPayload(editor.kind, this.data.date, this.data.draft, dates.today)); }
-      catch (error) { this.setData({ error: (error as Error).message }); return; }
+      catch (error) { this.setData({ error: formError(error) }); return; }
     }
     editor.attempt = attempt;
     this.setData({ busy: true, error: '' });

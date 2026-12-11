@@ -28,10 +28,11 @@
           <input class="field" type="{{item.integer ? 'number' : 'digit'}}" aria-label="{{item.label}}（{{item.unit}}）" data-field="{{item.key}}" value="{{draft[item.key] || ''}}" disabled="{{busy || done}}" bindinput="inputValue" placeholder="{{item.min}}–{{item.max}}{{item.integer ? ' 的整数' : ''}}" />
         </view>
       </block>
+      <text class="error" wx:if="{{error}}" aria-role="alert">{{error}}</text>
       <button class="action primary" form-type="submit" disabled="{{busy || done}}" loading="{{busy}}">{{pending ? '重试原提交' : '保存记录'}}</button>
     </form>
   </view>
-  <text class="error" wx:if="{{error}}" aria-role="alert">{{error}}</text>
+  <text class="error" wx:if="{{error && !pending && !dateAvailable}}" aria-role="alert">{{error}}</text>
   <button wx:if="{{error && title && !loading && !pending && (!today || (date && !checking && !dateAvailable && !blocked))}}" class="action secondary" bindtap="loadDates" disabled="{{busy}}">重新加载</button>
   <button class="action secondary" bindtap="back" disabled="{{busy}}">返回</button>
 </view>

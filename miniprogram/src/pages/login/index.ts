@@ -1,8 +1,9 @@
 import { signInError } from '../../auth/messages';
-import { routes, syncAuthRoute } from '../../auth/navigation';
+import { openLegal, routes, syncAuthRoute } from '../../auth/navigation';
 import { session } from '../../auth/runtime';
 
 Page({
+  openLegal() { if (!this.data.pending) openLegal(); },
   data: { pending: false, error: '', notice: '' },
   onShow() {
     const current = session.snapshot();

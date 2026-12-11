@@ -1,0 +1,24 @@
+<view class="shell">
+  <text class="kicker">HBTI Coach</text>
+  <text class="title">隐私说明与用户协议</text>
+  <text class="summary">阅读本页无需登录，也不会提交账号或健康资料。</text>
+  <view class="panel legal-copy">
+    <text class="section-title">隐私说明</text>
+    <text class="field-label">登录和账号绑定</text>
+    <text class="hint">微信登录时，服务端用临时登录凭证向微信核验身份，并保存经哈希处理的微信用户标识与本服务账号的关联，用于识别账号和维持登录。绑定已有 Web 账号时，你输入的邮箱和密码用于验证原账号；小程序不保存你本次输入的密码，也不把登录令牌写入本地存储。</text>
+    <text class="field-label">健康档案与记录</text>
+    <text class="hint">你填写的出生日期、用于计算的性别、身高、体重、目标、活动水平、时区和健康筛查回答，用于建立档案、计算营养目标、判断方案适用性和确定记录日期。饮食、训练、步数和睡眠等记录用于日常汇总、计划与每周复盘。</text>
+    <text class="field-label">HBTI 测评和 AI 教练</text>
+    <text class="hint">HBTI 作答和结果用于计分并解释行为倾向。使用 AI 教练时，问题及回答所需的相关上下文可能由运营方配置的模型服务处理；请勿在对话中提交身份证件、病历、联系方式等无关信息。</text>
+    <text class="field-label">存储与资料处理</text>
+    <text class="hint">档案、记录和结果保存在服务端，用于在同一账号下查看和使用。退出登录不会删除已保存的数据。你可在个人档案页查看和更正档案；其他资料处理请求可通过微信小程序主页的运营方联系渠道提出。</text>
+  </view>
+  <view class="panel legal-copy">
+    <text class="section-title">用户协议</text>
+    <text class="field-label">服务用途</text>
+    <text class="hint">本小程序用于日常健康记录、体重管理计划、复盘、行为倾向测评及 AI 教练对话。请使用自己的账号和资料，妥善保管登录凭据，不提交未经授权的他人个人信息。</text>
+    <text class="field-label">健康与测评说明</text>
+    <text class="notice">HBTI 仅作行为倾向参考，非医疗诊断。自动计算、计划或 AI 回复可能不准确，不替代医生的诊断、治疗或用药建议。如有不适或就医疑问，请咨询专业医务人员。</text>
+  </view>
+  <button wx:if="{{standalone}}" class="action secondary" bindtap="returnToApp">返回小程序</button>
+</view>

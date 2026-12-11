@@ -1,3 +1,4 @@
+import { formError } from '../../ui/form-error';
 import { ApiError } from '../../api/contract';
 import { routes, syncAuthRoute } from '../../auth/navigation';
 import { session } from '../../auth/runtime';
@@ -102,7 +103,7 @@ Page({
         const body = trainingPayload({ localDate: date, durationMinutes, trainingType: trainingTypes[typeIndex - 1]?.value ?? '',
           intensity: intensities[intensityIndex - 1]?.value ?? '' }, dates.today);
         attempt = trainingWrites.start(editor.owner, body);
-      } catch (error) { this.setData({ error: (error as Error).message }); return; }
+      } catch (error) { this.setData({ error: formError(error) }); return; }
     }
     editor.attempt = attempt;
     this.setData({ busy: true, error: '' });

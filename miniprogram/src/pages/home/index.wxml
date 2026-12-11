@@ -2,7 +2,9 @@
   <text class="kicker">HBTI Coach · 每日记录</text>
   <text class="title">我的每日记录</text>
   <button class="action secondary" bindtap="openProfile">个人档案与健康风险筛查</button>
+  <button class="action secondary" bindtap="openHbti">HBTI 测评</button>
   <button class="action secondary" bindtap="openReview">每周复盘</button>
+  <button class="action secondary" bindtap="openCoach">AI 教练</button>
   <view class="panel">
     <text class="section-title">当前生效方案</text>
     <text wx:if="{{planState === 'loading'}}" class="hint">正在读取当前方案…</text>
@@ -38,9 +40,9 @@
   <view class="panel" wx:if="{{day || manualPending}}">
     <text class="section-title">当日营养</text>
     <block wx:if="{{day}}">
-      <text class="hint" wx:if="{{day.nutritionSource === 'NONE'}}">未记录 · NONE</text>
-      <text class="hint" wx:elif="{{day.nutritionSource === 'MANUAL'}}">全天手动汇总 · MANUAL</text>
-      <text class="hint" wx:else>逐餐汇总 · MEALS（仅包含已记餐次）</text>
+      <text class="hint" wx:if="{{day.nutritionSource === 'NONE'}}">当天还没有饮食记录。</text>
+      <text class="hint" wx:elif="{{day.nutritionSource === 'MANUAL'}}">全天手动营养汇总</text>
+      <text class="hint" wx:else>逐餐汇总（仅包含已记餐次）</text>
       <view class="macro-grid" wx:if="{{day.nutrition}}">
         <view><text>热量</text><text class="figure">{{day.nutrition.energyKcal}} kcal</text></view>
         <view><text>蛋白质</text><text class="figure">{{day.nutrition.proteinG}} g</text></view>

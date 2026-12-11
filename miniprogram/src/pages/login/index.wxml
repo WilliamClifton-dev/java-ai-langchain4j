@@ -9,4 +9,5 @@
     <text wx:if="{{notice}}" class="notice" aria-role="alert">{{notice}}</text>
     <text wx:if="{{error}}" class="error" aria-role="alert">{{error}}</text>
   </view>
+  <button class="action secondary" bindtap="openLegal" disabled="{{pending}}">查看隐私说明与用户协议</button>
 </view>

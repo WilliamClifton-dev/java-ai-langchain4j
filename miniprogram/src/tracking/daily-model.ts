@@ -1,3 +1,4 @@
+import { FormValidationError } from '../ui/form-error';
 import { invalidResponse } from '../api/contract';
 import { requireTrackingDate } from './dates';
 
@@ -40,17 +41,17 @@ export function dailyPayload(kind: DailyKind, localDate: string, draft: DailyDra
   for (const field of dailyFields[kind]) {
     const raw = draft[field.key]?.trim() ?? '';
     if (!raw) {
-      if (kind === 'manual') throw new Error(`请输入${field.label}。`);
+      if (kind === 'manual') throw new FormValidationError(`请输入${field.label}。`);
       continue;
     }
     const value = Number(raw);
     const pattern = field.integer ? /^\d+$/ : /^(?:\d+(?:\.\d+)?|\.\d+)$/;
     if (!pattern.test(raw) || !validValue(field, value)) {
-      throw new Error(`${field.label}须为 ${field.min}–${field.max} ${field.unit}之间的${field.integer ? '整数' : '数值'}。`);
+      throw new FormValidationError(`${field.label}须为 ${field.min}–${field.max} ${field.unit}之间的${field.integer ? '整数' : '数值'}。`);
     }
     values[field.key] = value;
   }
-  if (Object.keys(values).length === 0) throw new Error('请至少填写一项身体指标。');
+  if (Object.keys(values).length === 0) throw new FormValidationError('请至少填写一项身体指标。');
   return { localDate, ...values };
 }
 

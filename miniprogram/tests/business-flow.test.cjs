@@ -3,7 +3,8 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const { test } = require('node:test');
 
 const auth = '/api/v1/auth/wechat';
-const [login, bind, profile, home, meal, training, daily, review, plan] = ['login', 'bind', 'profile', 'home', 'meal', 'training', 'daily', 'review', 'plan'].map(page => `pages/${page}/index`);
+const [login, bind, profile, home, meal, training, daily, review, plan, hbti] = ['login', 'bind', 'profile', 'home', 'meal', 'training', 'daily', 'review', 'plan', 'hbti'].map(page => `pages/${page}/index`);
+const legal = 'pages/legal/index';
 const USER = 'test-user';
 const ID = '11111111-0000-4000-8000-000000000001';
 const FOOD_G = '11111111-0000-4000-8000-000000000002';
@@ -91,7 +92,7 @@ function mount(handle) {
   config.API_TRANSPORT = 'origin';
   config.API_ORIGIN = 'https://hbti.test';
   require('../.test-build/app.js');
-  for (const route of [login, bind, profile, home, meal, training, daily, review, plan]) {
+  for (const route of [login, bind, profile, home, meal, training, daily, review, plan, hbti, legal]) {
     global.Page = value => definitions.set(route, value);
     require(`../.test-build/${route}.js`);
   }
@@ -1344,5 +1345,276 @@ test('activation is blocked when the server reevaluates screening after confirma
   await page.advance();
   assert.equal(attempts, 1);
   assert.equal(env.page(), page);
+  env.check();
+});
+
+
+const hbtiPath = '/api/v1/assessments/hbti';
+const hbtiCurrent = `${hbtiPath}/results/current`;
+const hbtiSubmit = `${hbtiPath}/submissions`;
+const hbtiDefinition = version => `${hbtiPath}/definitions/${version}`;
+const definition = (version = '1.0.0') => ({ version, displayName: '服务端问卷', answerMin: 2, answerMax: 4,
+  limitation: 'HBTI is an exploratory behavioral tendency assessment, not a diagnosis.',
+  items: ['q2', 'q1'].map((itemKey, i) => ({ itemKey, ordinal: i + 1, titleZh: `服务端题目 ${i + 1}`, hintZh: '服务端题目说明' })),
+  dimensions: [{ code: 'AB', ordinal: 1, leftPole: 'A', rightPole: 'B', leftLabel: '标签甲', rightLabel: '标签乙', descriptionZh: `解释 ${version}` }] });
+const hbtiResult = (definitionVersion = '1.0.0', typeCode = 'B') => ({ id: ID, definitionVersion, typeCode,
+  scoringRuleVersion: 'test-rule', limitation: 'HBTI is an exploratory behavioral tendency assessment, not a diagnosis.',
+  completedAt: '2026-01-01T00:00:00Z', dimensions: [{ dimensionCode: 'AB', chosenPole: 'B', leftScore: 99, rightScore: 1 }] });
+const chooseHbti = (page, index, value) => page.chooseAnswer(event(value, { index }));
+const fillHbti = page => { chooseHbti(page, 0, '2'); chooseHbti(page, 1, '4'); };
+
+async function openHbti(env) {
+  await env.page().login(); await tick();
+  env.page().openHbti(); await tick();
+  assert.equal(env.page().route, hbti);
+  return env.page();
+}
+
+test('HBTI shows the owned result using labels from its historical definition and retakes using the current definition', async () => {
+  const env = mount(request => {
+    if (request.path === hbtiCurrent) return res(200, hbtiResult('0.9.0'));
+    if (request.path === hbtiDefinition('0.9.0')) return res(200, definition('0.9.0'));
+    if (request.path === hbtiDefinition('1.0.0')) return res(200, definition());
+    if (request.path === hbtiSubmit) return res(201, { result: hbtiResult(), replayed: false });
+    return planFixture(request);
+  });
+  const page = await openHbti(env);
+  assert.equal(page.data.stage, 'result');
+  assert.equal(page.data.result.typeCode, 'B');
+  assert.equal(page.data.result.dimensions[0].chosenLabel, '标签乙');
+  assert.equal(page.data.result.dimensions[0].leftScore, 99);
+  assert.equal(page.data.result.dimensions[0].description, '解释 0.9.0');
+  assert.match(page.data.result.limitation, /不用于诊断/);
+  await page.retake();
+  assert.deepEqual(page.data.questions.map(q => q.title), ['服务端题目 1', '服务端题目 2']);
+  assert.deepEqual(page.data.scale, [2, 3, 4]);
+  fillHbti(page); await page.submit();
+  assert.equal(page.data.result.scoringRuleVersion, 'test-rule');
+  assert.equal(page.data.result.dimensions[0].description, '解释 1.0.0');
+  await page.retake();
+  assert.equal(page.data.answered, 0);
+  fillHbti(page); await page.submit();
+  const writes = env.requests.filter(r => r.path === hbtiSubmit);
+  assert.notEqual(writes[0].headers['Idempotency-Key'], writes[1].headers['Idempotency-Key']);
+  env.check();
+});
+
+test('HBTI requires every in-range answer, suppresses duplicate taps and replays an uncertain submission unchanged', async () => {
+  let release, writes = 0;
+  const env = mount(request => {
+    if (request.path === hbtiCurrent) return reject(404, 'ASSESSMENT_RESULT_NOT_FOUND');
+    if (request.path === hbtiDefinition('1.0.0')) return res(200, definition());
+    if (request.path === hbtiSubmit) {
+      if (++writes === 1) return new Promise(resolve => { release = resolve; });
+      if (writes === 2) return reject(409, 'REQUEST_ALREADY_IN_FLIGHT');
+      return res(200, { result: hbtiResult(), replayed: true });
+    }
+    return planFixture(request);
+  });
+  const page = await openHbti(env);
+  chooseHbti(page, 0, '2'); chooseHbti(page, 1, '5');
+  await page.submit(); assert.match(page.data.error, /全部/); assert.equal(writes, 0);
+  chooseHbti(page, 1, '4');
+  const pending = page.submit(); await tick(); await page.submit();
+  assert.equal(writes, 1); release({ offline: true }); await pending;
+  assert.equal(page.data.retrySubmission, true);
+  chooseHbti(page, 0, '3'); await page.submit();
+  assert.match(page.data.error, /处理中/);
+  await page.submit(); assert.equal(page.data.stage, 'result');
+  const posts = env.requests.filter(r => r.path === hbtiSubmit);
+  assert.deepEqual(posts[0].body, { definitionVersion: '1.0.0', answers: [{ itemKey: 'q2', value: 2 }, { itemKey: 'q1', value: 4 }] });
+  assert.ok(posts[0].headers['Idempotency-Key']);
+  assert.deepEqual(posts[0], posts[1]); assert.deepEqual(posts[0], posts[2]);
+  env.check();
+});
+
+test('HBTI distinguishes read errors from no result, and definitive submission rejection unlocks edits', async () => {
+  let reads = 0, defs = 0, writes = 0;
+  const env = mount(request => {
+    if (request.path === hbtiCurrent) return ++reads === 1 ? reject(404, 'UNRELATED') : reject(404, 'ASSESSMENT_RESULT_NOT_FOUND');
+    if (request.path === hbtiDefinition('1.0.0')) return ++defs === 1 ? reject(404, 'ASSESSMENT_DEFINITION_NOT_FOUND') : res(200, definition());
+    if (request.path === hbtiSubmit) return ++writes === 1 ? reject(400, 'INVALID_ASSESSMENT_ANSWERS') : res(201, { result: hbtiResult(), replayed: false });
+    return planFixture(request);
+  });
+  const page = await openHbti(env);
+  assert.equal(page.data.stage, 'error'); assert.equal(defs, 0);
+  await page.load(); assert.match(page.data.error, /题库/);
+  await page.load(); fillHbti(page);
+  await page.submit(); assert.match(page.data.error, /答案/); assert.equal(page.data.retrySubmission, false);
+  chooseHbti(page, 0, '3'); await page.submit();
+  const posts = env.requests.filter(r => r.path === hbtiSubmit);
+  assert.notEqual(posts[0].headers['Idempotency-Key'], posts[1].headers['Idempotency-Key']);
+  assert.equal(posts[1].body.answers[0].value, 3);
+  env.check();
+});
+
+test('the HBTI route enforces sign-in and profile initialization, clears answers on exit and ignores a late response after account switch', async () => {
+  let logins = 0, release;
+  const env = mount(request => {
+    if (request.path === `${auth}/login`) return res(200, { ...tokens(++logins === 1), userId: `user-${logins}`, sessionId: `session-${logins}` });
+    if (request.path === hbtiCurrent) return reject(404, 'ASSESSMENT_RESULT_NOT_FOUND');
+    if (request.path === hbtiDefinition('1.0.0')) return res(200, definition());
+    if (request.path === hbtiSubmit) return new Promise(resolve => { release = resolve; });
+    return planFixture(request);
+  });
+  env.show(`/${hbti}`); assert.equal(env.page().route, login);
+  await env.page().login(); await tick();
+  env.show(`/${hbti}`); assert.equal(env.page().route, profile);
+  assert.equal(env.requests.filter(r => r.path.startsWith(hbtiPath)).length, 0);
+  env.page().logout(); await tick();
+  const old = await openHbti(env); fillHbti(old);
+  const pending = old.submit(); await tick();
+  old.logout(); await tick();
+  const next = await openHbti(env);
+  release(res(201, { result: hbtiResult('1.0.0', 'OLD-ACCOUNT'), replayed: false })); await pending;
+  assert.equal(old.data.answered, 0); assert.deepEqual(old.data.questions, []); assert.equal(old.data.result, null);
+  assert.equal(next.data.answered, 0); assert.equal(next.data.result, null);
+  assert.doesNotMatch(JSON.stringify(next.data), /OLD-ACCOUNT/);
+  env.check();
+});
+
+test('plan opens HBTI only when required and continues the same goal after successful assessment', async () => {
+  let complete = false;
+  const env = mount(request => {
+    if (request.path === draftPath && !complete) return res(409, { error: { code: 'PLANNING_PREREQUISITE_NOT_MET', message: 'internal', details: { reason: 'ASSESSMENT_REQUIRED' } } });
+    if (request.path === draftPath) return res(201, planModel('DRAFT', request.body.goal));
+    if (request.path === hbtiCurrent) return reject(404, 'ASSESSMENT_RESULT_NOT_FOUND');
+    if (request.path === hbtiDefinition('1.0.0')) return res(200, definition());
+    if (request.path === hbtiSubmit) { complete = true; return res(201, { result: hbtiResult(), replayed: false }); }
+    return planFixture(request);
+  });
+  await env.page().login(); await tick(); env.page().openPlan();
+  const editor = env.page();
+  editor.chooseGoal(event(null, { goal: 'GAIN' }));
+  await editor.advance(); assert.equal(editor.data.offerAssessment, true);
+  editor.openAssessment(); await tick(); assert.equal(env.page().route, hbti);
+  wx.navigateBack({}); assert.equal(editor.data.offerAssessment, true);
+  editor.openAssessment(); await tick();
+  const survey = env.page(); fillHbti(survey); await survey.submit(); survey.returnToPlan();
+  assert.equal(env.page(), editor); assert.equal(editor.data.goal, 'GAIN'); assert.equal(editor.data.offerAssessment, false);
+  await editor.advance();
+  const drafts = env.requests.filter(r => r.path === draftPath);
+  assert.deepEqual(drafts.map(r => r.body.goal), ['GAIN', 'GAIN']);
+  assert.equal(editor.data.version.status, 'DRAFT');
+  env.check();
+});
+
+
+test('an unavailable historical definition never substitutes labels or scores from another definition', async () => {
+  const env = mount(request => {
+    if (request.path === hbtiCurrent) return res(200, hbtiResult('0.9.0'));
+    if (request.path === hbtiDefinition('0.9.0')) return reject(404, 'ASSESSMENT_DEFINITION_NOT_FOUND');
+    return planFixture(request);
+  });
+  const page = await openHbti(env);
+  assert.equal(page.data.stage, 'result');
+  assert.equal(page.data.result.labelsUnavailable, true);
+  assert.equal(page.data.result.dimensions[0].chosenLabel, 'B');
+  assert.equal(page.data.result.dimensions[0].leftScore, 99);
+  assert.equal(page.data.result.dimensions[0].description, '');
+  assert.ok(!env.requests.some(r => r.path === hbtiDefinition('1.0.0')));
+  env.check();
+});
+
+test('unloading HBTI while its definition is in flight discards the response without changing the next visit', async () => {
+  let release, defs = 0;
+  const env = mount(request => {
+    if (request.path === hbtiCurrent) return reject(404, 'ASSESSMENT_RESULT_NOT_FOUND');
+    if (request.path === hbtiDefinition('1.0.0')) {
+      if (++defs === 1) return new Promise(resolve => { release = resolve; });
+      return res(200, definition());
+    }
+    return planFixture(request);
+  });
+  const old = await openHbti(env);
+  assert.equal(old.data.stage, 'loading');
+  wx.navigateBack({});
+  env.page().openHbti(); await tick();
+  const next = env.page();
+  assert.equal(next.data.stage, 'survey');
+  release(res(200, { ...definition(), displayName: 'outdated response' })); await tick();
+  assert.equal(old.data.stage, 'idle'); assert.deepEqual(old.data.questions, []);
+  assert.equal(next.data.name, '服务端问卷');
+  env.check();
+});
+
+test('privacy and terms open without credentials and cannot strand a private page after logout', async () => {
+  const env = mount(({ path }) => {
+    if (path === `${auth}/login`) return res(200, tokens(true));
+    if (path === `${auth}/logout`) return res(204);
+  });
+  env.page().openLegal();
+  assert.equal(env.page().route, legal);
+  env.app.onShow();
+  assert.equal(env.page().route, legal);
+  assert.deepEqual(env.requests, []);
+  wx.navigateBack();
+  env.page().chooseBind();
+  env.page().openLegal();
+  assert.equal(env.page().route, legal);
+  wx.navigateBack();
+  assert.equal(env.page().route, bind);
+  assert.equal(env.page().data.showForm, true);
+  wx.navigateBack();
+  await env.page().login();
+  const profilePage = env.page();
+  assert.equal(profilePage.route, profile);
+  profilePage.openLegal();
+  assert.equal(env.page().route, legal);
+  wx.navigateBack();
+  assert.equal(env.page(), profilePage);
+  profilePage.openLegal();
+  const { session } = require('../.test-build/auth/runtime.js');
+  assert.equal(await session.logout(), 'revoked');
+  assert.equal(env.page().route, login);
+  env.show(`/${legal}`, true);
+  assert.equal(env.page().data.standalone, true);
+  env.app.onShow();
+  assert.equal(env.page().route, legal);
+  env.page().returnToApp();
+  assert.equal(env.page().route, login);
+  assert.deepEqual(env.requests.map(({ path }) => path), [`${auth}/login`, `${auth}/logout`]);
+  env.check();
+});
+
+test('meal differentiates retryable reads, empty or blocked days and recoverable food detail', async () => {
+  let dayReads = 0, foodReads = 0;
+  const env = mount(({ path, query }) => {
+    if (path === `${auth}/login`) return res(200, tokens(false));
+    if (path === '/api/v1/profile') return res(200, { timeZone: 'Asia/Hong_Kong' });
+    if (path.endsWith('/meals')) {
+      const date = path.split('/').at(-2);
+      if (++dayReads === 2) return { offline: true };
+      return res(200, dayReads === 4 ? manual(date) : none(date));
+    }
+    if (path === '/api/v1/foods') return res(200, { items: [food(FOOD_G, '测试食品', 'G')], page: Number(query.page), pageSize: 20, totalItems: 1 });
+    if (path === `/api/v1/foods/${FOOD_G}`) {
+      foodReads++;
+      return foodReads === 1 ? { offline: true } : res(200, food(FOOD_G, '测试食品', 'G'));
+    }
+  });
+  await env.page().login();
+  await tick();
+  const date = env.page().data.date;
+  const form = env.show(`/${meal}?date=${date}`);
+  await tick();
+  assert.equal(form.data.reloadMode, 'read');
+  assert.match(form.data.error, /网络.*重试/);
+  await form.loadLatest();
+  assert.equal(form.data.blocked, false);
+  await form.save();
+  assert.match(form.data.error, /至少添加一项食品/);
+  form.browseFoods();
+  await sleep(330);
+  await form.chooseFood(event(undefined, { id: FOOD_G }));
+  assert.equal(form.data.canRetryFood, true);
+  assert.match(form.data.foodError, /食品详情.*重试/);
+  await form.retryFoodDetail();
+  assert.equal(form.data.selected.id, FOOD_G);
+  assert.equal(form.data.canRetryFood, false);
+  await form.loadLatest();
+  assert.equal(form.data.blocked, true);
+  assert.equal(form.data.reloadMode, '');
+  assert.match(form.data.error, /全天汇总.*返回首页/);
   env.check();
 });

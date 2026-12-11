@@ -1,3 +1,4 @@
+import { FormValidationError } from '../ui/form-error';
 import { requireTrackingDate } from '../tracking/dates';
 
 export const trainingTypes = [
@@ -25,12 +26,12 @@ export const validDuration = (value: unknown): value is number =>
 export function trainingPayload(draft: TrainingDraft, today: string): TrainingPayload {
   requireTrackingDate(draft.localDate, today);
   const type = trainingTypeOption(draft.trainingType);
-  if (!type) throw new Error('请选择训练类型。');
+  if (!type) throw new FormValidationError('请选择训练类型。');
   const minutes = Number(draft.durationMinutes);
   if (!/^\d+$/.test(draft.durationMinutes.trim()) || !validDuration(minutes)) {
-    throw new Error(`训练时长须为 1–${MAX_TRAINING_MINUTES} 分钟的正整数。`);
+    throw new FormValidationError(`训练时长须为 1–${MAX_TRAINING_MINUTES} 分钟的正整数。`);
   }
   const intensity = intensityOption(draft.intensity);
-  if (!intensity) throw new Error('请选择训练强度。');
+  if (!intensity) throw new FormValidationError('请选择训练强度。');
   return { localDate: draft.localDate, trainingType: type.value, durationMinutes: minutes, intensity: intensity.value };
 }

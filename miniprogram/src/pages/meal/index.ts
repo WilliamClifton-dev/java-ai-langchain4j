@@ -1,3 +1,4 @@
+import { formError } from '../../ui/form-error';
 import { ApiError } from '../../api/contract';
 import { routes, signedInRoute, syncAuthRoute } from '../../auth/navigation';
 import { session } from '../../auth/runtime';
@@ -12,6 +13,7 @@ interface Editor {
   search: FoodSearch;
   read?: object;
   detail?: object;
+  selectedFoodId?: string;
   tag?: string;
   nextRow: number;
 }
@@ -27,7 +29,7 @@ Page({
   data: { ready: false, loading: false, busy: false, blocked: true, done: false, pending: false,
     date: '', id: '', mealTypes, typeIndex: 0, localTime: '', timePickerValue: '12:00', rows: [] as Row[],
     keyword: '', search: initialSearch(), selected: null as (Food & { unitText: string; fiberText: string; sodiumText: string }) | null,
-    detailLoading: false, amount: '', error: '', foodError: '', notice: '' },
+    reloadMode: '' as '' | 'read' | 'discard', canRetryFood: false, detailLoading: false, amount: '', error: '', foodError: '', notice: '' },
   onLoad(options: Record<string, string | undefined>) {
     const state = session.snapshot();
     if (state.phase !== 'signed-in' || state.profileInitializationRequired) return;
@@ -63,28 +65,30 @@ Page({
   async loadLatest() {
     const editor = editors.get(this);
     if (!editor || !owns(this, editor) || this.data.loading || this.data.busy || this.data.done) return;
+    const retryMode = this.data.reloadMode || 'read';
     editor.detail = undefined;
+    editor.selectedFoodId = undefined;
     editor.search.dispose();
-    this.setData({ loading: true, blocked: true, error: '', notice: '', detailLoading: false, selected: null, amount: '', keyword: '', search: initialSearch(), foodError: '' });
+    this.setData({ loading: true, blocked: true, reloadMode: '', canRetryFood: false, error: '', notice: '', detailLoading: false, selected: null, amount: '', keyword: '', search: initialSearch(), foodError: '' });
     try {
       const day = await this.readDay(editor);
       if (!day) return;
       if (day.nutritionSource === 'MANUAL') {
-        this.setData({ error: '该日已有全天汇总，不能添加或修改逐餐记录。' });
+        this.setData({ error: '该日已有全天汇总，不能添加或修改逐餐记录。请返回首页切换日期。' });
         return;
       }
       const { id, date } = this.data;
       const stored = id ? undefined : attempts.get(editor.owner, date);
       if (id) {
         const meal = day.meals.find(meal => meal.id === id);
-        if (!meal) { this.setData({ error: '该日没有这餐记录，可能已被删除。' }); return; }
+        if (!meal) { this.setData({ error: '该日没有这餐记录，可能已被删除。请返回首页查看其他记录。' }); return; }
         this.installMeal(editor, meal);
       } else {
         this.setData({ typeIndex: 0, localTime: '', timePickerValue: '12:00', rows: [] });
       }
       this.setData({ blocked: false, pending: !!stored,
         notice: stored ? '上次创建结果未确认。可用原提交重试，不会重复记餐。' : '' });
-    } catch (error) { if (owns(this, editor)) this.setData({ error: describeError(error) }); }
+    } catch (error) { if (owns(this, editor)) this.setData({ reloadMode: retryMode, error: describeError(error) }); }
     finally { if (owns(this, editor)) this.setData({ loading: false }); }
   },
   installMeal(editor: Editor, meal: Meal) {
@@ -121,13 +125,21 @@ Page({
   moreFoods() { if (this.canEdit()) editors.get(this)?.search.loadMore(); },
   retryFoods() { if (this.canEdit()) editors.get(this)?.search.retry(); },
   async chooseFood(event: WechatMiniprogram.CustomEvent) {
+    const id = event.currentTarget.dataset.id;
+    if (typeof id !== 'string' || !this.data.search.items.some(food => food.id === id)) return;
+    await this.loadFoodDetail(id);
+  },
+  async retryFoodDetail() {
+    const id = editors.get(this)?.selectedFoodId;
+    if (id && this.data.canRetryFood) await this.loadFoodDetail(id);
+  },
+  async loadFoodDetail(id: string) {
     const editor = editors.get(this);
     if (!editor || !this.canEdit()) return;
-    const id = event.currentTarget.dataset.id;
-    if (!this.data.search.items.some(food => food.id === id)) return;
     const detail = {};
+    editor.selectedFoodId = id;
     editor.detail = detail;
-    this.setData({ selected: null, amount: '', foodError: '', detailLoading: true });
+    this.setData({ selected: null, amount: '', foodError: '', detailLoading: true, canRetryFood: false });
     try {
       const food = await nutrition.food(id);
       if (!owns(this, editor) || editor.detail !== detail) return;
@@ -136,7 +148,12 @@ Page({
         return;
       }
       this.setData({ selected: { ...food, unitText: unitLabel(food.basisUnit), fiberText: nutrient(food.fiberG, 'g'), sodiumText: nutrient(food.sodiumMg, 'mg') } });
-    } catch (error) { if (owns(this, editor) && editor.detail === detail) this.setData({ foodError: describeError(error) }); }
+    } catch (error) {
+      if (!owns(this, editor) || editor.detail !== detail) return;
+      const unavailable = error instanceof ApiError && (error.status === 404 || error.code === 'FOOD_NOT_FOUND');
+      this.setData({ canRetryFood: !unavailable, foodError: unavailable
+        ? '该食品已不可用，请选择其他食品。' : `无法读取食品详情。${describeError(error)}` });
+    }
     finally { if (owns(this, editor) && editor.detail === detail) this.setData({ detailLoading: false }); }
   },
   inputAmount(event: WechatMiniprogram.CustomEvent<{value: string}>) { if (this.canEdit()) this.setData({ amount: event.detail.value }); },
@@ -148,8 +165,8 @@ Page({
     const row: Row = { key: ++editor.nextRow, itemId: '', foodId: selected.id, name: selected.name, amount,
       unit: selected.basisUnit, unitText: selected.unitText };
     try { mealPayload({ mealType: mealTypes[0].value, localTime: '', items: [row] }); }
-    catch (error) { this.setData({ foodError: (error as Error).message }); return; }
-    this.setData({ rows: [...rows, row], selected: null, amount: '', foodError: '' });
+    catch (error) { this.setData({ foodError: formError(error) }); return; }
+    this.setData({ rows: [...rows, row], selected: null, amount: '', foodError: '', error: '' });
   },
   async save() {
     const editor = editors.get(this);
@@ -159,7 +176,7 @@ Page({
     if (pending && !attempt) { await this.loadLatest(); return; }
     let payload;
     try { payload = attempt?.body ?? mealPayload({ mealType: mealTypes[typeIndex]?.value ?? '', localTime, items: rows }); }
-    catch (error) { this.setData({ error: (error as Error).message }); return; }
+    catch (error) { this.setData({ error: formError(error) }); return; }
     if (id && !editor.tag) return;
     this.setData({ busy: true, error: '', notice: '' });
     try {
@@ -202,15 +219,15 @@ Page({
     this.setData({ pending: false, error: message });
     if (![404, 409, 412, 428].includes(status) && !(this.data.id && uncertain(error))) return;
     const recoverableFood = error instanceof ApiError && error.code === 'MEAL_FOOD_UNAVAILABLE';
-    this.setData({ blocked: true });
+    this.setData({ blocked: true, reloadMode: 'discard' });
     try {
       const day = await this.readDay(editor);
       if (!day) return;
       const latest = this.data.id ? day.meals.find(meal => meal.id === this.data.id) : undefined;
-      if (day.nutritionSource === 'MANUAL') this.setData({ notice: '最新记录为全天汇总，不能写入逐餐记录。' });
-      else if (this.data.id && !latest) this.setData({ notice: '最新记录中已无此餐。请返回首页查看。' });
+      if (day.nutritionSource === 'MANUAL') this.setData({ reloadMode: '', notice: '最新记录为全天汇总，不能写入逐餐记录。请返回首页切换日期。' });
+      else if (this.data.id && !latest) this.setData({ reloadMode: '', notice: '最新记录中已无此餐。请返回首页查看。' });
       else if (recoverableFood && (!latest || mealTag(latest.version) === editor.tag)) {
-        this.setData({ blocked: false, notice: '已刷新当日记录。请移除不可用食品后再试。' });
+        this.setData({ blocked: false, reloadMode: '', notice: '已刷新当日记录。请移除不可用食品后再试。' });
       } else {
         // Do not attach a fresh ETag to the stale draft. Replacing it requires an explicit user action.
         this.setData({ notice: latest ? `当前为版本 ${latest.version}，共 ${latest.items.length} 项。请重新加载后核对。`

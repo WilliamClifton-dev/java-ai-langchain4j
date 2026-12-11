@@ -87,10 +87,14 @@ export function createApi(send: Send) {
       if (result.status !== 204) throw invalidResponse();
     },
     prepareBusiness<T>(options: BusinessRequest) {
-      if (!/^\/api\/v1\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(options.path) || /^\/api\/v1\/(?:admin|auth)(?:\/|$)/i.test(options.path)) {
+      const method = options.method ?? 'GET';
+      // Published HBTI definitions use a numeric dotted version, not a general dot in paths.
+      const hbtiDefinition = method === 'GET' && /^\/api\/v1\/assessments\/hbti\/definitions\/[0-9]+\.[0-9]+\.[0-9]+(?![\s\S])/.test(options.path);
+      const businessPath = /^\/api\/v1\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(options.path);
+      if ((!businessPath && !hbtiDefinition) || /^\/api\/v1\/(?:admin|auth)(?:\/|$)/i.test(options.path)) {
         throw new ApiError('API_PATH_NOT_ALLOWED', 'Only business API paths are allowed');
       }
-      if ((options.method ?? 'GET') === 'GET' && options.data !== undefined) {
+      if (method === 'GET' && options.data !== undefined) {
         throw new ApiError('API_GET_BODY_NOT_ALLOWED', 'Use non-sensitive query filters for GET requests');
       }
       const query = Object.entries(options.query ?? {}).map(([key, value]) => {
@@ -100,7 +104,6 @@ export function createApi(send: Send) {
         return `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`;
       }).join('&');
       const path = query ? `${options.path}?${query}` : options.path;
-      const method = options.method ?? 'GET';
       const headers = { path, ifMatch: options.ifMatch, idempotencyKey: options.idempotencyKey };
       let body = options.data;
       if (body !== undefined && typeof body !== 'string') {

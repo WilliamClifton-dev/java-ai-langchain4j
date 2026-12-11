@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "tsc -p tsconfig.test.json && node --test tests/auth.test.cjs tests/transport.test.cjs tests/flow.test.cjs tests/nutrition.test.cjs tests/business-flow.test.cjs tests/training.test.cjs tests/daily.test.cjs tests/weekly-review.test.cjs"
+    "test": "tsc -p tsconfig.test.json && node --test tests/auth.test.cjs tests/transport.test.cjs tests/flow.test.cjs tests/nutrition.test.cjs tests/business-flow.test.cjs tests/training.test.cjs tests/daily.test.cjs tests/weekly-review.test.cjs tests/coach.test.cjs tests/coach-flow.test.cjs"
   },
   "devDependencies": {
     "miniprogram-api-typings": "5.3.1",

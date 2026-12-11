@@ -1,3 +1,4 @@
+import { FormValidationError } from '../ui/form-error';
 import { ApiError, invalidResponse, isRecord } from '../api/contract';
 
 export const sexes = [{ value: 'FEMALE', label: '女' }, { value: 'MALE', label: '男' }] as const;
@@ -70,10 +71,10 @@ export function shiftDate(date: string, days: number): string | undefined {
 
 export function profilePayload(input: ProfileDraft, today: string): ProfilePayload {
   const { dateOfBirth, calculationSex, activityLevel, timeZone } = input;
-  if (!shiftDate(today, 0) || !zonedToday(timeZone)) throw new Error('请选择当前设备可识别的资料时区。');
-  if (!shiftDate(dateOfBirth, 0) || dateOfBirth >= today) throw new Error('请选择早于今天的有效出生日期。');
-  if (!sexes.some(option => option.value === calculationSex)) throw new Error('请选择用于计算的性别。');
-  if (!activities.some(option => option.value === activityLevel)) throw new Error('请选择活动水平。');
+  if (!shiftDate(today, 0) || !zonedToday(timeZone)) throw new FormValidationError('请选择当前设备可识别的资料时区。');
+  if (!shiftDate(dateOfBirth, 0) || dateOfBirth >= today) throw new FormValidationError('请选择早于今天的有效出生日期。');
+  if (!sexes.some(option => option.value === calculationSex)) throw new FormValidationError('请选择用于计算的性别。');
+  if (!activities.some(option => option.value === activityLevel)) throw new FormValidationError('请选择活动水平。');
   return { dateOfBirth, calculationSex, activityLevel, timeZone,
     heightCm: measure(input.heightCm, 100, 250, '身高'),
     currentWeightKg: measure(input.currentWeightKg, 30, 350, '当前体重'),
@@ -83,23 +84,24 @@ export function profilePayload(input: ProfileDraft, today: string): ProfilePaylo
 function measure(raw: string, min: number, max: number, label: string): number {
   const value = Number(raw);
   if (!/^\d+(?:\.\d+)?$/.test(raw.trim()) || !Number.isFinite(value) || value < min || value > max) {
-    throw new Error(`${label}须在 ${min}–${max} 之间。`);
+    throw new FormValidationError(`${label}须在 ${min}–${max} 之间。`);
   }
   return value;
 }
 
 export function mealPayload(draft: MealDraft): MealPayload {
   const type = mealTypes.find(option => option.value === draft.mealType);
-  if (!type) throw new Error('请选择餐次类型。');
-  if (draft.localTime && !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(draft.localTime)) throw new Error('请选择有效的用餐时间。');
-  if (!draft.items.length || draft.items.length > 50) throw new Error('每餐须有 1–50 个餐项。');
+  if (!type) throw new FormValidationError('请选择餐次类型。');
+  if (draft.localTime && !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(draft.localTime)) throw new FormValidationError('请选择有效的用餐时间。');
+  if (!draft.items.length) throw new FormValidationError('请至少添加一项食品。');
+  if (draft.items.length > 50) throw new FormValidationError('每餐最多添加 50 项食品。');
   const items = draft.items.map((item, index) => {
     const amount = Number(item.amount);
     if (!/^\d+(?:\.\d{1,3})?$/.test(item.amount.trim()) || amount < .001 || amount > 5000) {
-      throw new Error(`第 ${index + 1} 项份量须在 0.001–5000 之间，最多三位小数。`);
+      throw new FormValidationError(`第 ${index + 1} 项份量须在 0.001–5000 之间，最多三位小数。`);
     }
-    if (item.unit !== 'G' && item.unit !== 'ML') throw new Error('食品基准单位无效，请重新选择。');
-    if (!item.itemId && !item.foodId) throw new Error('请为每个餐项选择食品。');
+    if (item.unit !== 'G' && item.unit !== 'ML') throw new FormValidationError('食品基准单位无效，请重新选择。');
+    if (!item.itemId && !item.foodId) throw new FormValidationError('请为每个餐项选择食品。');
     // An existing item refers to its own snapshot, not the current catalog entry.
     return { ...(item.itemId ? { itemId: item.itemId } : { foodId: item.foodId }), amount, unit: item.unit };
   });

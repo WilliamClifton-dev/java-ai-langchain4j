@@ -1,5 +1,6 @@
+import { formError } from '../../ui/form-error';
 import { ApiError } from '../../api/contract';
-import { exitSession, syncAuthRoute } from '../../auth/navigation';
+import { openLegal, exitSession, syncAuthRoute } from '../../auth/navigation';
 import { session } from '../../auth/runtime';
 import { activities, describeError, ProfileDraft, profileDraft, profilePayload, sexes, shiftDate, zonedToday, zones } from '../../nutrition/model';
 import { nutrition } from '../../nutrition/runtime';
@@ -35,6 +36,7 @@ const canAnswer = (data: ReturnType<typeof initialData>) => canEdit(data) && !da
 type ValueEvent = WechatMiniprogram.CustomEvent<{ value: string }>;
 
 Page({
+  openLegal() { if (this.data.ready && !this.data.busy && !this.data.screeningBusy) openLegal(); },
   data: initialData(),
   onLoad() {
     const state = session.snapshot();
@@ -99,7 +101,7 @@ Page({
     if (!this.data.saved) {
       let payload;
       try { payload = profilePayload(this.data.draft, zonedToday(this.data.draft.timeZone) ?? ''); }
-      catch (error) { this.setData({ error: (error as Error).message }); return; }
+      catch (error) { this.setData({ error: formError(error) }); return; }
       this.setData({ busy: true, error: '', notice: '' });
       try { await nutrition.saveProfile(payload); }
       catch (error) {
@@ -149,7 +151,7 @@ Page({
     if (!visit || !owns(this, visit) || !canAnswer(this.data)) return;
     let payload;
     try { payload = screeningPayload(this.data.answers); }
-    catch (error) { this.setData({ screeningWriteError: (error as Error).message }); return; }
+    catch (error) { this.setData({ screeningWriteError: formError(error) }); return; }
     this.setData({ screeningBusy: true, screeningWriteError: '', screeningNotice: '' });
     try {
       const result = await nutrition.submitScreening(payload);

@@ -1,0 +1,4 @@
+.question { margin-top: 20rpx; }
+.scale { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 20rpx; }
+.scale-option { display: flex; align-items: center; justify-content: center; gap: 4rpx; box-sizing: border-box; min-height: 88rpx; padding: 8rpx; }
+.scale-option radio { transform: scale(.81); }

@@ -2,6 +2,7 @@
   <text class="kicker">HBTI Coach · 个人档案</text>
   <text class="title">{{initializing ? '完善你的档案' : '个人档案'}}</text>
   <text class="summary">资料用于计算营养目标和确定记录归属日期。请填写真实数据。</text>
+  <button class="action secondary" bindtap="openLegal" disabled="{{busy || screeningBusy}}">查看隐私说明与用户协议</button>
   <view class="panel" wx:if="{{profileLoading || profileReadError}}">
     <text wx:if="{{profileLoading}}" class="hint" aria-role="status">正在读取个人档案…</text>
     <block wx:elif="{{profileReadError}}">
@@ -60,4 +61,3 @@
   </view>
   <button class="action secondary" bindtap="logout">退出登录</button>
 </view>
-

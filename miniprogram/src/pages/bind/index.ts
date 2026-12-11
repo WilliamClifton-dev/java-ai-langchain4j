@@ -1,9 +1,10 @@
 import { signInError } from '../../auth/messages';
-import { routes, syncAuthRoute } from '../../auth/navigation';
+import { openLegal, routes, syncAuthRoute } from '../../auth/navigation';
 import { session } from '../../auth/runtime';
 import { validateChoice } from '../../auth/session';
 
 Page({
+  openLegal() { if (!this.data.pending) openLegal(); },
   data: { pending: false, showForm: true, error: '' },
   onShow() {
     if (!this.data.pending) this.setData({ showForm: true });

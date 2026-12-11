@@ -22,6 +22,7 @@
   <button class="action secondary" wx:if="{{offerPlan}}" bindtap="openPlan">创建并启用方案</button>
   <button class="action secondary" wx:if="{{detailId && error && !review}}" bindtap="showDetail">重新读取详情</button>
 
+  <text wx:if="{{windowEnd && !datesLoading && !datesError && !review && !pending && !error}}" class="hint">选择日期后点「生成复盘」，查看这一周的记录和调整建议。</text>
   <block wx:if="{{review}}">
     <view class="panel">
       <text class="section-title">复盘结果</text>

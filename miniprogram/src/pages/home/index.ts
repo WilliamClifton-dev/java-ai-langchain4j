@@ -169,6 +169,12 @@ Page({
     wx.navigateTo({ url: `/${routes.profile}`,
       fail: () => wx.showToast({ title: '无法打开个人档案，请重试', icon: 'none' }) });
   },
+  openHbti() {
+    const history = histories.get(this);
+    if (!history || !owns(this, history) || !this.data.ready) return;
+    wx.navigateTo({ url: `/${routes.hbti}`,
+      fail: () => wx.showToast({ title: '无法打开 HBTI 测评，请重试', icon: 'none' }) });
+  },
   openPlan() {
     const history = histories.get(this);
     if (!history || !owns(this, history) || !this.data.ready || this.data.planState !== 'empty') return;
@@ -179,6 +185,11 @@ Page({
     if (!this.data.ready || !trackingOwner()) return;
     wx.navigateTo({ url: `/${routes.review}`,
       fail: () => wx.showToast({ title: '无法打开每周复盘，请重试', icon: 'none' }) });
+  },
+  openCoach() {
+    if (!this.data.ready || !trackingOwner()) return;
+    wx.navigateTo({ url: `/${routes.coach}`,
+      fail: () => wx.showToast({ title: '无法打开 AI 教练，请重试', icon: 'none' }) });
   },
   openTraining() {
     const owner = trackingOwner();

@@ -1,4 +1,4 @@
-import { ApiError, CurrentSession, invalidResponse, isUnauthorized, SignInChoice, Tokens } from '../api/contract';
+import { ApiError, COACH_PATHS, CurrentSession, invalidResponse, isUnauthorized, SignInChoice, Tokens } from '../api/contract';
 import { Api, ApiResponse, BusinessRequest } from '../api/http';
 
 export type SessionState =
@@ -68,13 +68,20 @@ export class SessionManager {
   async request<T = unknown>(options: BusinessRequest): Promise<ApiResponse<T>> {
     const epoch = this.epoch;
     const profileRevision = this.profileRevision;
+    const coachNeedsProfile = options.path === COACH_PATHS.messages || options.path === COACH_PATHS.capabilities;
     try {
-      const { result } = await this.authorized(this.api.prepareBusiness<T>(options));
+      const send = this.api.prepareBusiness<T>(options);
+      const { result } = await this.authorized(access => {
+        // Refresh can discover an incomplete profile before replaying a coach request.
+        if (coachNeedsProfile && this.profileRequired) throw new ApiError('PROFILE_REQUIRED', 'Complete your profile first', 409);
+        return send(access);
+      });
       this.assertActive(epoch);
       return result;
     } catch (error) {
-      // A server-side tracking gate can be newer than the flag returned at sign-in.
-      if (epoch === this.epoch && profileRevision === this.profileRevision && this.tokens && !this.profileRequired && options.path.startsWith('/api/v1/tracking/')
+      // A server-side profile gate can be newer than the flag returned at sign-in.
+      if (epoch === this.epoch && profileRevision === this.profileRevision && this.tokens && !this.profileRequired
+          && (coachNeedsProfile || options.path.startsWith('/api/v1/tracking/'))
           && error instanceof ApiError && error.status === 409 && error.code === 'PROFILE_REQUIRED') {
         this.setProfileRequired(true);
         this.notify();

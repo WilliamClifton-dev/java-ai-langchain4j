@@ -22,6 +22,7 @@
   <text class="notice">{{limitation}}</text>
   <text wx:if="{{error}}" class="error" aria-role="alert">{{error}}</text>
   <button wx:if="{{offerProfile}}" class="action secondary" disabled="{{pending || openingHome}}" bindtap="openProfile">返回首页完善档案或筛查</button>
+  <button wx:if="{{offerAssessment}}" class="action secondary" disabled="{{pending || openingHome}}" bindtap="openAssessment">前往 HBTI 测评</button>
   <button wx:if="{{version && version.status === 'ACTIVE'}}" class="action primary" disabled="{{openingHome}}" bindtap="returnHome">返回首页</button>
   <button wx:elif="{{needsRestart}}" class="action secondary" bindtap="restart">重新创建草稿</button>
   <button wx:else class="action primary" loading="{{pending}}" disabled="{{pending || openingHome}}" bindtap="advance">{{version ? version.action : retryDraft ? '重试创建草稿' : '创建草稿'}}</button>

@@ -130,6 +130,7 @@ test('origin mode preserves HTTPS; insecure HTTP is restricted to loopback in De
 test('runtime selects the configured cloud target without consulting API_ORIGIN', async () => {
   const config = require('../.test-build/config.js');
   assert.equal(config.API_TRANSPORT, 'cloud');
+  assert.equal(config.API_ORIGIN, 'https://api.example.invalid');
   assert.equal(config.CLOUD_ENV_ID, '');
   assert.equal(config.CLOUD_SERVICE_NAME, '');
   const { calls } = cloudMock(({ path }) => {
@@ -143,4 +144,21 @@ test('runtime selects the configured cloud target without consulting API_ORIGIN'
   await session.signIn({ kind: 'login' });
   assert.equal(session.snapshot().phase, 'signed-in');
   assert.deepEqual(calls.map(r => [r.config.env, r.header['X-WX-SERVICE'], r.path]), [[cloudTarget.envId, cloudTarget.serviceName, `${auth}/login`]]);
+});
+
+test('only a versioned HBTI definition GET is exempted from the business dot-path rule', async () => {
+  const path = '/api/v1/assessments/hbti/definitions/1.0.0';
+  const { calls } = cloudMock(params => params.path === `${auth}/login` ? response(200, tokens(1)) : response(200, {}));
+  const session = new SessionManager(createApi(createWechatTransport(cloudTarget)), async () => 'fake-code');
+  await session.signIn({ kind: 'login' });
+  await session.request({ path });
+  assert.equal(calls.at(-1).path, path);
+  assert.equal(calls.at(-1).method, 'GET');
+  assert.equal(calls.at(-1).header.Authorization, 'Bearer fake-access-1');
+  for (const options of [
+    { path, method: 'POST' }, { path: `${path}\n` }, { path: `${path}/extra` }, { path: path.replace('1.0.0', '1%2E0%2E0') },
+    { path: path.replace('1.0.0', '..') }, { path: `${path}/../../profile` }, { path: '/api/v1/profile/1.0.0' },
+    { path: '/api/v1/admin' }, { path: '/api/v1/auth/wechat/me' },
+  ]) await assert.rejects(session.request(options), { code: 'API_PATH_NOT_ALLOWED' });
+  assert.equal(calls.length, 2);
 });

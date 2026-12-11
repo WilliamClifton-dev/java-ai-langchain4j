@@ -1,3 +1,4 @@
+import { FormValidationError } from '../ui/form-error';
 import { shiftDate, zonedToday } from '../nutrition/model';
 
 export function trackingDates(timeZone: string, now?: Date) {
@@ -14,6 +15,6 @@ export function dateInRange(date: string, firstDate: string, today: string) {
 export function requireTrackingDate(date: string, today: string) {
   const firstDate = shiftDate(today, -90);
   if (!firstDate || !dateInRange(date, firstDate, today)) {
-    throw new Error('请选择资料时区内今天至 90 天前的日期。');
+    throw new FormValidationError('请选择资料时区内今天至 90 天前的日期。');
   }
 }

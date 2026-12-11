@@ -53,6 +53,7 @@ export type PlanVersion = ReturnType<typeof parseVersion>;
 export function planWriteError(error: unknown, hasVersion: boolean) {
   let message = '暂时无法处理方案，请稍后重试。';
   let offerProfile = false;
+  let offerAssessment = false;
   let needsRestart = false;
   if (error instanceof ApiError) {
     switch (error.code) {
@@ -62,7 +63,7 @@ export function planWriteError(error: unknown, hasVersion: boolean) {
           case 'PROFILE_REQUIRED': message = '请先完善个人档案，再创建体重管理方案。'; offerProfile = true; break;
           case 'SCREENING_REQUIRED': message = '请在个人档案页完成健康筛查，再重试。'; offerProfile = true; break;
           case 'SCREENING_STALE': message = '档案已更新，请在个人档案页重新完成健康筛查，再重试。'; offerProfile = true; break;
-          case 'ASSESSMENT_REQUIRED': message = '请用同一账号在网页端完成 HBTI 测评，再回到这里重试。'; break;
+          case 'ASSESSMENT_REQUIRED': message = '请先完成 HBTI 测评，再继续制定方案。'; offerAssessment = true; break;
           case 'PROFESSIONAL_REVIEW_REQUIRED': message = '筛查结果暂不允许自动制定方案。建议咨询具备资质的专业人员。'; break;
           case 'NOT_ELIGIBLE': message = '当前档案不支持自动制定体重管理方案。'; break;
           case 'PLAN_INPUTS_CHANGED': message = '档案、筛查结果或测评等方案依据已变化，请重新创建草稿。'; needsRestart = true; break;
@@ -81,7 +82,7 @@ export function planWriteError(error: unknown, hasVersion: boolean) {
       case 'API_NOT_CONFIGURED': message = '小程序服务连接尚未配置。'; break;
     }
   }
-  return { error: message, offerProfile, needsRestart };
+  return { error: message, offerProfile, offerAssessment, needsRestart };
 }
 
 export function uncertainPlanWrite(error: unknown) {

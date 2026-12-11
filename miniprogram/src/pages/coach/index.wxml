@@ -1,0 +1,40 @@
+<view class="shell" wx:if="{{ready}}">
+  <text class="kicker">HBTI Coach · 对话</text>
+  <text class="title">AI 教练</text>
+  <text class="summary">讨论记录、计划或日常问题。教练建议不能代替医疗判断。</text>
+
+  <view class="panel" wx:if="{{availability !== 'ready'}}">
+    <text wx:if="{{availability === 'idle' || availability === 'checking'}}" class="hint" aria-role="status">正在检查教练是否可用…</text>
+    <block wx:else>
+      <text wx:if="{{availability === 'offline'}}" class="notice" aria-role="status">当前环境未开启 AI 教练。你仍可返回首页记录或查看复盘。</text>
+      <text wx:else class="error" aria-role="alert">无法确认教练是否可用，请检查网络后重试。</text>
+      <button class="action secondary" bindtap="checkAvailability">重新检查</button>
+    </block>
+  </view>
+
+  <block wx:else>
+    <view class="panel">
+      <text class="section-title">本页对话</text>
+      <text class="hint">这里只显示本页的近期消息，暂不能查看以往会话。</text>
+      <text wx:if="{{!turns.length && !pending}}" class="hint">选一个场景，向教练提问。</text>
+      <view wx:for="{{turns}}" wx:key="id" class="coach-turn">
+        <text class="coach-speaker">你 · {{item.sceneLabel}}</text>
+        <text class="coach-message" selectable="true">{{item.message}}</text>
+        <text class="coach-speaker">AI 教练</text>
+        <text class="coach-message coach-reply" selectable="true">{{item.answer}}</text>
+      </view>
+      <text wx:if="{{pending}}" class="notice" aria-role="status">正在等待教练回复…</text>
+    </view>
+
+    <view class="panel">
+      <label class="field-label" for="coach-scene">对话场景</label>
+      <picker id="coach-scene" mode="selector" range="{{scenes}}" range-key="label" value="{{sceneIndex}}" bindchange="changeScene" disabled="{{pending}}">
+        <view class="field picker-field coach-picker">{{scenes[sceneIndex].label}} <text aria-hidden="true">▾</text></view>
+      </picker>
+      <label class="field-label" for="coach-draft">你的问题</label>
+      <textarea id="coach-draft" class="field coach-draft" value="{{draft}}" bindinput="inputDraft" maxlength="{{maxMessageLength}}" disabled="{{pending}}" placeholder="例如：今天训练后感觉很累，该怎么调整？" />
+      <text wx:if="{{error}}" class="error" aria-role="alert">{{error}}</text>
+      <button class="action primary" bindtap="send" loading="{{pending}}" disabled="{{pending || !hasMessage}}">{{pending ? '等待回复' : '发送'}}</button>
+    </view>
+  </block>
+</view>
